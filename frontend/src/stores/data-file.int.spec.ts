@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { nextTick } from 'vue'
 import { testPohAircraft } from '../../tests/fixtures/poh-aircraft'
 import { fleetRepository } from '@/modules/aircraft/services/fleet.repository'
 import { wipeAllLocalData, exportAllProfiles, serializeBulkExport } from '@/modules/aircraft/services/data-rights.service'
@@ -11,6 +12,9 @@ import { groupRunwayRecords, recoverAerodromes, serializeAerodromes, aerodromeRe
 import { emptyFlightPlan } from '@/modules/flight-plan/services/flight-plan.repository'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { dataDigest, exportPersonalData } from './personal-data-export'
+import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import type { AircraftContext } from '@/modules/mass-balance/stores/mass-balance.types'
+import { useSessionPersistenceStore } from './session-persistence.store'
 import { applyRestore, deviceDigest, parseDataFile, planRestore, type Choices } from './data-file'
 import { RESTORE_DB_NAME, recoverInterruptedRestore, restoreNotice, writeAllOrNothing } from './restore-journal'
 
@@ -308,6 +312,62 @@ describe('change since the last copy', () => {
       expect(next).not.toBe(last)
       last = next
     }
+  })
+})
+
+describe('a preparation the app filled by itself is not an entry', () => {
+  const point = aircraft().loadPoints[0]!
+  const loadPoints = [
+    point,
+    { ...point, name: 'Baggage', kind: 'baggage', occupancy: undefined, defaultQuantity: 5 },
+    { ...point, name: 'Fuel', kind: 'fuel', occupancy: undefined, unit: 'L', fuelTank: { fuelType: 'AvGas 100LL', usableCapacity: 100, unusableFuel: 3, density: 0.72, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
+  ] as AircraftProfile['loadPoints']
+
+  /** The real stores: select the aircraft, let autosave write, and change what the case says. */
+  async function prepare(change: (store: ReturnType<typeof useMassBalanceStore>) => void = () => {}) {
+    const persistence = useSessionPersistenceStore()
+    persistence.startWatching()
+    const store = useMassBalanceStore()
+    store.loadProfile(aircraft({ loadPoints }) as unknown as AircraftContext)
+    await nextTick()
+    change(store)
+    await nextTick()
+    persistence.flushPendingSave()
+    await vi.waitFor(() => expect(stored(SESSION)?.stations).toHaveLength(3))
+    return store
+  }
+
+  it.each([
+    ['only selected', () => {}],
+    ['loads reset', (store: ReturnType<typeof useMassBalanceStore>) => store.resetPayload()],
+    ['a load typed and taken back', (store: ReturnType<typeof useMassBalanceStore>) => { store.updateStationWeight(0, 80); store.updateStationWeight(0, 0) }],
+  ])('%s: no change since the copy', async (_name, change) => {
+    await fleetRepository.create(aircraft({ loadPoints }))
+    const before = await deviceDigest()
+    await prepare(change)
+    // The app itself marks stations as touched.
+    expect(stored(SESSION).stations.some((station: { touched: boolean }) => station.touched)).toBe(true)
+    expect(await deviceDigest()).toBe(before)
+  })
+
+  it.each([[0, 80], [0, Number.NaN], [1, 0], [2, 40]])('station %i set to %s is a change', async (index, weight) => {
+    await fleetRepository.create(aircraft({ loadPoints }))
+    const before = await deviceDigest()
+    await prepare((store) => store.updateStationWeight(index, weight))
+    expect(await deviceDigest()).not.toBe(before)
+  })
+
+  it('announces dropped loads only for loads that were entered', async () => {
+    await fleetRepository.create(aircraft())
+    const bare = await save()
+    await fleetRepository.update(aircraft({ loadPoints }))
+    const dropped = async () => (await planRestore(await parseDataFile(bare), { [`aircraft:${ID}`]: 'file' })).items[0]!.loadsDropped
+    const store = await prepare()
+    expect(await dropped()).toBeUndefined()
+    store.updateStationWeight(0, 80)
+    await nextTick()
+    useSessionPersistenceStore().flushPendingSave()
+    await vi.waitFor(async () => expect(await dropped()).toBe(true))
   })
 })
 

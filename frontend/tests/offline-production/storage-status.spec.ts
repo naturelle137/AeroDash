@@ -89,6 +89,47 @@ for (const locale of ['en-GB', 'de-DE'] as const) {
       await capture(page, info, `${lang}-privacy-changed`)
     })
 
+    test('selecting an aircraft in Flight Prep is no change, a typed load is', async ({ page }, info) => {
+      const seat = { name: 'Synthetic seat', kind: 'occupant', occupancy: 'required', arm: 1, armLookup: [], operationalLimit: 150, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null }
+      const loadPoints = [seat, { ...seat, name: 'Synthetic bag', kind: 'baggage', occupancy: undefined, defaultQuantity: 5 },
+        { ...seat, name: 'Synthetic tank', kind: 'fuel', occupancy: undefined, unit: 'L', fuelTank: { fuelType: 'AvGas 100LL', usableCapacity: 100, unusableFuel: 3, density: 0.72, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } }]
+      await open(page, '/fleet')
+      await page.locator('#import-file-input').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...aircraft(), loadPoints })) })
+      await page.getByRole('button', { name: msg(lang, 'fleet.list.verifyAria').replace('{reg}', 'D-TEST'), exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('textbox').first().fill('AB')
+      await dialog.getByRole('textbox').nth(1).fill('SYNTHETIC-REV-1')
+      await dialog.locator('input[type="date"]').fill(new Date().toISOString().slice(0, 10))
+      await dialog.getByRole('button').last().click()
+      await expect(dialog).toHaveCount(0)
+      const download = page.waitForEvent('download')
+      await page.getByTestId('export-all-btn').click()
+      await download
+      const status = page.getByTestId('storage-status')
+      const changed = msg(lang, 'data.copy.changed')
+      await expect(status).not.toContainText(msg(lang, 'data.copy.never'))
+
+      // The app stores a preparation with touched stations although nothing was typed.
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('aerodash:session:payload') ?? 'null')?.stations as { touched: boolean }[] | undefined)
+      await open(page, '/mass-balance')
+      const picker = page.locator('#aircraft-select')
+      await picker.selectOption((await picker.locator('option').filter({ hasText: 'D-TEST' }).first().getAttribute('value'))!)
+      await expect.poll(async () => (await stored())?.some((station) => station.touched)).toBe(true)
+      await open(page, '/fleet')
+      await expect(status).toContainText('UTC')
+      await expect(page.getByTestId('export-all-btn')).toBeEnabled()
+      await expect(status).not.toContainText(changed)
+      await capture(page, info, `${lang}-fleet-selected-only`)
+
+      await open(page, '/mass-balance')
+      const input = page.getByRole('textbox', { name: 'Synthetic seat', exact: true })
+      await input.fill('80')
+      await input.blur()
+      await expect.poll(async () => (await stored())?.[0]).toMatchObject({ weight: 80 })
+      await open(page, '/fleet')
+      await expect(status).toContainText(changed)
+    })
+
     test('a phone shares the file, and a closed share sheet saves nothing', async ({ browser }, info) => {
       const context = await browser.newContext({ viewport: info.project.use.viewport!, locale, baseURL: info.project.use.baseURL!, hasTouch: true, isMobile: true })
       await context.addInitScript(() => {

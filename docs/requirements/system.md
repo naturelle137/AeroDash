@@ -388,7 +388,7 @@ The system shall show on the Fleet and Privacy pages whether the browser keeps t
 
 ### REQ-SYS-073: Change since the last copy
 
-While aircraft, aerodromes or preparations differ from the last saved copy, the system shall say so beside the copy's date without a notification or dialog.
+While aircraft, aerodromes or preparations differ from the last saved copy, the system shall say so beside the copy's date without a notification or dialog. A preparation whose loads and category are those the app sets itself does not count.
 
 **Status:** Implemented. Tests: `frontend/src/stores/data-file.int.spec.ts`, `frontend/tests/offline-production/storage-status.spec.ts`.
 

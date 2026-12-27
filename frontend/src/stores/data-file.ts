@@ -289,8 +289,22 @@ function routeName(flight: Flight): string {
 // ─── Change since the last copy ──────────────────────────────────────────────
 
 /**
+ * Whether a preparation holds more than what the app sets by itself. Selecting an aircraft already
+ * marks stations as touched, so the loads and the category are compared with their initial values.
+ */
+function hasEntries(session: SessionPayload, profile: AircraftProfile | undefined): boolean {
+  if (profile && session.activeCategory !== (profile.certificationCategories[0]?.category ?? null)) return true
+  return session.stations.some(({ index, weight, estimated }) => {
+    const point = profile?.loadPoints[index]
+    const initial = point?.defaultQuantity ?? 0
+    // The second value is what "reset loads" leaves in a fuel tank.
+    return estimated || (weight !== initial && weight !== Math.max(initial, point?.fuelTank?.unusableFuel ?? 0))
+  })
+}
+
+/**
  * Fingerprint of what a copy is for: aircraft, aerodromes and preparations. Save times, the selected
- * aircraft and preparations nobody typed into do not count.
+ * aircraft and preparations that hold only initial values do not count.
  */
 export async function deviceDigest(): Promise<string> {
   const device = await readDevice()
@@ -298,7 +312,8 @@ export async function deviceDigest(): Promise<string> {
   if (device.active) sessions.set(device.active.aircraftId, device.active)
   const loads = [...sessions].flatMap(([id, value]) => {
     const result = migrateSessionPayload(value)
-    return result.kind === 'migrated' && result.payload.stations.some((station) => station.touched) ? [[id, sessionData(result.payload)]] : []
+    const profile = device.profiles.find((p) => p.id === id)
+    return result.kind === 'migrated' && hasEntries(result.payload, profile) ? [[id, sessionData(result.payload)]] : []
   })
   const body = {
     aircraft: Object.fromEntries(device.profiles.map((profile) => [profile.id, { ...aircraftData(profile), status: profile.status, verification: profile.verification }])),
@@ -403,8 +418,11 @@ export async function planRestore(incoming: IncomingData, choices: Choices = {})
   // Loads stored for other stations than the replaced aircraft now has would land in the wrong ones.
   for (const profile of puts) {
     const before = device.profiles.find((p) => p.id === profile.id)
-    if (before && !changed.has(profile.id) && !same(stationNames(before), stationNames(profile)) && sessions.delete(profile.id)) {
+    if (before && !changed.has(profile.id) && !same(stationNames(before), stationNames(profile)) && sessions.has(profile.id)) {
+      const stored = migrateSessionPayload(sessions.get(profile.id))
+      sessions.delete(profile.id)
       changed.add(profile.id)
+      if (stored.kind !== 'migrated' || !hasEntries(stored.payload, before)) continue
       const fileId = [...idMap].find(([, id]) => id === profile.id)![0]
       items.find((entry) => entry.key === `aircraft:${fileId}`)!.loadsDropped = true
     }
