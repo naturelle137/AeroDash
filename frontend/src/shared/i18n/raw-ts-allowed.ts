@@ -344,6 +344,10 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
       'declared slope of the {} runway',
       'aircraft performance data',
       '{} conditions inside the POH table range',
+      'runway heading',
+      'departure wind and runway heading',
+      'runway slope',
+      'takeoff conditions inside the POH table range',
     ],
   },
   'modules/performance/services/assumed-conditions.ts': {

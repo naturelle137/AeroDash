@@ -95,6 +95,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   const otherDirections = (record: ManualRunwayRecord | null, fixed: boolean): ManualRunwayRecord[] => record && !fixed
     ? directionsOf(record).filter(other => libraryKey(other.runway) !== libraryKey(record.runway))
     : []
+  const departureOthers = computed(() => otherDirections(departure.value, false))
   const destinationOthers = computed(() => local.value ? [] : otherDirections(destination.value, destinationFixed.value))
   const alternateOthers = computed(() => otherDirections(alternate.value, alternateFixed.value))
 
@@ -206,5 +207,5 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     return values(from).some((value, i) => value !== '' && value === current[i]) ? carried.value!.enteredFor : null
   }
 
-  return { destinationFixed, alternateFixed, directionsOf, destinationOthers, alternateOthers, setRunwayInUse, planReturn, carriedFor, dateTime, departureTime, arrivalTime, local, destinationRef, alternateRef, alternateMinutes, alternateFuel, alternateFuelUnit, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
+  return { destinationFixed, alternateFixed, directionsOf, departureOthers, destinationOthers, alternateOthers, setRunwayInUse, planReturn, carriedFor, dateTime, departureTime, arrivalTime, local, destinationRef, alternateRef, alternateMinutes, alternateFuel, alternateFuelUnit, storageNotice, library, departure, destination, alternate, destinationMissing, alternateMissing, weatherOf, selectDeparture, selectDestination, selectAlternate, clear, load, snapshot, restore }
 })
