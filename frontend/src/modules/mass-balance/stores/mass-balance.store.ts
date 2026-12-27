@@ -34,7 +34,6 @@ import {
 } from '@/core/logic/unit-normalization'
 import { normalizeFuelQuantityToKg, fuelKgToTankQuantity, isFuelQuantityUnit, hasMixedFuelDensity } from '@/core/logic/fuel-mass'
 import { burnTaxiFuel, checkRampMass, type RampMassCheck } from '@/core/logic/taxi-fuel'
-import { usableFuelForPlanning } from '@/modules/fuel-endurance/services/usable-fuel'
 import { isKnownFuelType } from '@/core/logic/fuel-density'
 import { keyed } from '@/shared/i18n/notification-text'
 import { fuelInvalidInput } from '@/modules/mass-balance/stores/mass-balance-notices'
@@ -301,6 +300,11 @@ export const useMassBalanceStore = defineStore('massBalance', {
     loadProfile(profile: AircraftContext): void {
       // A saved-plan copy of another profile must not be restored onto this one.
       this.demoOriginal = null
+      // Another aircraft never inherits the taxi fuel; the planner reports its own entry again.
+      if (this.aircraft?.id !== profile.id) {
+        this.taxiFuel = NO_TAXI
+        this.burnSequence = ''
+      }
       this.uiState = 'LOADING'
 
       try {
@@ -377,7 +381,8 @@ export const useMassBalanceStore = defineStore('massBalance', {
         (before.status === taxi.status && kg(before) === kg(taxi) && this.burnSequence === burnSequence)
       this.taxiFuel = taxi
       this.burnSequence = burnSequence
-      if (same || !this.aircraft) return
+      // While a profile loads, its own calculation follows.
+      if (same || !this.aircraft || this.uiState === 'LOADING') return
       this._runCalculation()
       this.evaluateState()
     },
@@ -1002,30 +1007,29 @@ export const useMassBalanceStore = defineStore('massBalance', {
 
     /**
      * The calculation with the taxi fuel taken out of the tanks that supply it, or the input that
-     * keeps that from being possible.
+     * keeps that from being possible. It works on the tanks as calculated, so a tank above its
+     * limit still shows its takeoff values.
      */
     _takeTaxiFuel(taxiKg: number, input: MathCoreInput): MathCoreResult | TaxiBlocker {
-      const fuel = usableFuelForPlanning(this.aircraft, this.activeCategory, this.stations)
-      if (!fuel.ok) return 'fuel tank data'
       const points = this.aircraft!.loadPoints
       const burn = burnTaxiFuel({
         taxiFuelKg: taxiKg,
         sequenceName: this.burnSequence,
-        tanks: fuel.tanks.map((tank) => ({ usableFuelKg: tank.usableFuelKg, burnSequences: points[tank.index]!.fuelTank!.burnSequences })),
+        tanks: input.fuelStations.map((tank) => ({ usableFuelKg: tank.mass - tank.unusableFuel, burnSequences: tank.burnSequences })),
       })
       if (!burn.ok) return burn.reason === 'SEQUENCE_REQUIRED' ? 'burn sequence' : burn.reason === 'EXCEEDS_USABLE_FUEL' ? 'taxi fuel' : 'fuel tank data'
       // A sequence that also names a tank of another category does not describe this burn.
-      const counted = new Set(fuel.tanks.map((tank) => tank.index))
-      if (fuel.tanks.length > 1 && points.some((point, index) => !counted.has(index) && point.fuelTank?.burnSequences.some((entry) => entry.sequenceName === this.burnSequence)))
+      const counted = new Set(input.fuelStations.map((tank) => tank.index))
+      if (input.fuelStations.length > 1 && points.some((point, index) => !counted.has(index) && point.fuelTank?.burnSequences.some((entry) => entry.sequenceName === this.burnSequence)))
         return 'burn sequence'
       const tanks: TankAfterTaxi[] = []
-      for (const [i, tank] of fuel.tanks.entries()) {
-        const { unit, fuelTank } = points[tank.index]!
-        if (!isFuelQuantityUnit(unit)) return 'fuel tank data'
+      for (const [i, station] of input.fuelStations.entries()) {
+        const { unit, fuelTank } = points[station.index]!
         const burnedKg = burn.burnedKg[i]!
         if (burnedKg === 0) continue
-        const usable = fuelKgToTankQuantity(Math.max(0, tank.usableFuelKg - burnedKg), unit, fuelTank!.permissibleFuelTypes)
-        tanks.push({ index: tank.index, quantity: fuelTank!.unusableFuel + usable, burnedKg })
+        if (!isFuelQuantityUnit(unit)) return 'fuel tank data'
+        const quantity = fuelKgToTankQuantity(Math.max(station.unusableFuel, station.mass - burnedKg), unit, fuelTank!.permissibleFuelTypes)
+        tanks.push({ index: station.index, quantity, burnedKg })
       }
       const after = calculateMassBalance({
         ...input,

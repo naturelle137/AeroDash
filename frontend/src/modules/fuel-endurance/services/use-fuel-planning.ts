@@ -181,7 +181,20 @@ export function useFuelPlanning() {
   }
   /** The duration method always takes its reserve as time. */
   const reserveEntryKind = computed<FuelAmountKind>(() => (method.value === 'duration' ? 'time' : reserveKind.value))
-  const taxiAddend = computed(() => addend(taxi.value, 'fuel', taxiUnit.value))
+  // The density comes from the aircraft's tanks, not from their loads: an unfinished or excessive tank
+  // entry must not turn a volume taxi entry into an unusable one and hide the loading.
+  const taxiDensityKgPerL = computed(() => {
+    const types = (store.aircraft?.loadPoints ?? [])
+      .filter((point) => point.fuelTank && (point.allowableCategories === null || point.allowableCategories.some((c) => c === store.activeCategory)))
+      .flatMap((point) => point.fuelTank!.permissibleFuelTypes)
+    const uniform = types.length ? uniformFuelEntryDensity([...new Set(types)]) : null
+    return uniform?.ok ? uniform.densityKgPerL : undefined
+  })
+  const taxiAddend = computed<FuelAddend>(() => {
+    if (!taxi.value.trim()) return { status: 'none' }
+    const kg = fuelEntryToKg(decimal(taxi.value), taxiUnit.value, taxiDensityKgPerL.value)
+    return Number.isFinite(kg) && kg >= 0 ? { status: 'ok', kg, minutes: null } : { status: 'invalid' }
+  })
   // Mass & Balance subtracts the taxi fuel, so every takeoff value is the one after taxi.
   watch(
     () => [taxiAddend.value.status, taxiAddend.value.status === 'ok' ? taxiAddend.value.kg : 0, sequence.value] as const,

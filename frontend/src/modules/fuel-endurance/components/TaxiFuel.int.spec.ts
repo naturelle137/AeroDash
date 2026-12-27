@@ -64,6 +64,17 @@ describe('taxi fuel in the fuel step (REQ-FE-062, REQ-FE-063)', () => {
     expect(value('Estimated arrival CG')).toBe('2.060 m')
   })
 
+  it('keeps a litre entry usable while a tank load is missing', async () => {
+    const { store, planning, set } = await setup('fixed', 'direct')
+    await set('#fe-taxi', '5')
+    planning.taxiUnit.value = 'L'
+    await nextTick()
+    store.updateStationWeight(1, Number.NaN)
+    await nextTick()
+    expect(planning.taxiAddend.value).toMatchObject({ status: 'ok' })
+    expect(store.notifications.map((n) => n.id)).not.toContain('WARN-FE-005')
+  })
+
   it('clears with the aircraft', async () => {
     const { planning, store, set } = await setup('fixed', 'direct')
     await set('#fe-taxi', '5')

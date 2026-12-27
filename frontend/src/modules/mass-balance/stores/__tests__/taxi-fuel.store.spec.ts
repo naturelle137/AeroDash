@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { AircraftProfileSchema } from '@/core/adapters/aircraft.schema'
 import { arrivalCgForPlanning } from '@/modules/fuel-endurance/services/arrival-cg'
+import { returnTankLoads } from '@/modules/fuel-endurance/services/return-tank-loads'
 import { SEQUENCE, taxiLoads, taxiProfile, type TaxiCase } from '@/modules/fuel-endurance/services/taxi-reference.fixture'
 import { useMassBalanceStore } from '../mass-balance.store'
 
@@ -43,6 +44,28 @@ describe('taxi fuel reference cases (REQ-FE-063)', () => {
     store.setTaxiFuel({ status: 'none' }, sequence)
     expect(JSON.parse(JSON.stringify(store.lastResult))).toEqual(without)
     expect(store.takeoffStations).toEqual(store.stations)
+  })
+
+  it('keeps takeoff values and the failing mass for a tank above its limit', () => {
+    const store = load('fixed', { mtom: 780 })
+    taxi(store, 5)
+    store.updateStationWeight(1, 120)
+    expect(point(store.lastResult!.takeoffCenterOfGravityPoint)).toEqual([785, 1683])
+    expect(store.notifications.map((n) => n.id)).toEqual(expect.arrayContaining(['CRIT-MB-002', 'CRIT-MB-005', 'WARN-MB-005']))
+  })
+
+  it('leaves the estimated return loads at the arrival quantity', () => {
+    const store = load('fixed')
+    taxi(store, 5)
+    expect(returnTankLoads(store.aircraft, store.activeCategory, store.takeoffStations, 30, '')).toEqual({ ok: true, loads: [{ index: 1, quantity: 65 }] })
+  })
+
+  it('does not hand the taxi fuel to another aircraft', () => {
+    const store = load('fixed')
+    taxi(store, 5)
+    store.loadProfile(taxiProfile('lookup'))
+    taxiLoads('lookup').forEach((weight, index) => store.updateStationWeight(index, weight))
+    expect(point(store.lastResult!.takeoffCenterOfGravityPoint)).toEqual([770, 1598])
   })
 
   it('recalculates from the typed loads when a tank changes', () => {

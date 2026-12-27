@@ -245,6 +245,21 @@ describe('flight preparation draft', () => {
     expect(api.fuel.need.value?.reserveKg).toBeCloseTo(7.5)
   })
 
+  it('restores the taxi fuel with its unit', async () => {
+    load('plane-a')
+    const first = harness()
+    await nextTick()
+    first.api.fuel.method.value = 'direct'
+    first.api.fuel.taxi.value = '4'
+    first.api.fuel.taxiUnit.value = 'lb'
+    await nextTick()
+    vi.advanceTimersByTime(400)
+    first.wrapper.unmount()
+
+    const { api } = await reopened()
+    expect([api.fuel.taxi.value, api.fuel.taxiUnit.value]).toEqual(['4', 'lb'])
+  })
+
   it('opens a direct draft saved without reserve or extra unchanged, and asks for the reserve', async () => {
     load('plane-a')
     const first = harness()
@@ -256,7 +271,7 @@ describe('flight preparation draft', () => {
     first.wrapper.unmount()
     const stored = JSON.parse(localStorage.getItem(KEY)!)
     const fuelEntries = stored.drafts['plane-a'].fuel
-    expect(Object.keys(fuelEntries).filter((key) => /^(extra|reserve(Kind|Unit))/.test(key))).toEqual([])
+    expect(Object.keys(fuelEntries).filter((key) => /^(taxi|extra|reserve(Kind|Unit))/.test(key))).toEqual([])
 
     const { api } = await reopened()
     expect(api.fuel.directTripFuel.value).toBe('12')

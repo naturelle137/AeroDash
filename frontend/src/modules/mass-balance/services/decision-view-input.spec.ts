@@ -33,6 +33,22 @@ const context = (over: Partial<DecisionContext> = {}): DecisionContext => ({
   limits: { mtomKg: 1000, mlmKg: null }, envelope: ENVELOPE, graphType: 'arm', fuel: fuel(), runways: [runway()], stationAnchor: 'station-0', ...over,
 })
 
+describe('buildDecisionViewInput taxi fuel (REQ-FE-064, REQ-MB-039)', () => {
+  const taxiBlocker = { label: 'burn sequence', anchor: 'fe-sequence' }
+  const blocked = context({ result: null, takeoffSource: { status: 'unavailable', reason: 'x' }, landingSource: { status: 'unavailable', reason: 'x' }, taxiBlocker, ramp: { massKg: 1003, limitKg: 1000, basis: 'mtom' } })
+
+  it('names the input that keeps the taxi fuel in the tanks on every takeoff value, and keeps the mass before taxi', () => {
+    const view = buildDecisionViewInput({ ...blocked, runways: [runway({ corrected: [], masses: { takeoff: blocked.takeoffSource, landing: blocked.landingSource } })] })
+    for (const answer of [view.load.takeoff, view.load.landing, view.runways[0]!.takeoffRoll]) expect(answer).toMatchObject({ status: 'missing', input: taxiBlocker })
+    expect(view.load.ramp).toMatchObject({ massKg: 1003 })
+  })
+
+  it('names an unusable taxi entry as the input the fuel need lacks', () => {
+    const view = buildDecisionViewInput(context({ fuel: fuel({ requiredKg: null, taxi: 'invalid' }) }))
+    expect(view.fuel!.required).toMatchObject({ status: 'missing', input: { label: 'taxi fuel', anchor: 'fe-taxi' } })
+  })
+})
+
 describe('buildDecisionViewInput alternate fuel', () => {
   it('does not omit an alternate whose saved runway disappeared', () => {
     expect(alt({ alternate: { kg: 12, minutes: 36, entry: '36', missingRunway: true } }).alternate).toMatchObject({ status: 'missing', input: { label: 'alternate runway', anchor: 'flight-alternate' } })

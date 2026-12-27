@@ -195,6 +195,16 @@ describe('decisionView fuel block', () => {
     const alternate = ok({ alternateKg: 10, minutes: null })
     expect(decisionView(input({ fuel: { ...fuel, alternate } })).blocks[1]!.rows[0]).toMatchObject({ limit: 76, limitLabel: 'trip + alternate + reserve + extra' })
   })
+  it('puts taxi fuel first in the need (REQ-FE-059)', () => {
+    const fuel = { usable: ok({ usableKg: 80 }), required: ok({ requiredKg: 65, reserveMinutes: null, taxiKg: 5, tripKg: 40, reserveKg: 20 }) }
+    expect(decisionView(input({ fuel })).blocks[1]!.rows[0]).toMatchObject({ limit: 65, margin: 15, limitLabel: 'taxi + trip + reserve' })
+  })
+  it('states the mass before taxi against its limit ahead of the takeoff mass (REQ-MB-039)', () => {
+    const load = { ...input().load, ramp: { massKg: 1003, limitKg: 1000, basis: 'mtom' as const } }
+    const rows = decisionView(input({ load })).blocks[0]!.rows
+    expect(rows[0]).toMatchObject({ id: 'ramp-mass', limitLabel: 'MTOM', margin: -3, failing: true })
+    expect(rows[1]!.id).toBe('tom')
+  })
   it('names the one missing input', () => {
     const fuel = { usable: ok({ usableKg: 54 }), required: gone('trip time', 'fuel-trip') }
     expect(decisionView(input({ fuel })).blocks[1]!.rows[0]).toMatchObject({ kind: 'missing', input: { anchor: 'fuel-trip' } })
