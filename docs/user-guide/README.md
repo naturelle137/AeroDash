@@ -80,7 +80,7 @@ Notifications show a code. The table lists every code the app can show, with its
 | `CRIT-MB-002` | Maximum takeoff mass exceeded | Total mass exceeds the profile's MTOM. | Occupant, baggage and fuel masses and units; the MTOM in the profile. |
 | `CRIT-MB-003` | CG migration leaves the envelope during fuel burn | A calculated fuel-burn path exits the envelope at any point; the shaded burn-down region never decides this. | Tank loads, the burn sequence and the envelope chart. |
 | `CRIT-MB-004` | Maximum zero-fuel mass exceeded | The zero-fuel mass exceeds the profile's MZFM. | Non-fuel loading and the MZFM in the profile. |
-| `CRIT-MB-005` | Ramp mass or MTOM exceeded before taxi | The loaded mass before taxi exceeds the profile's maximum ramp mass, or MTOM if it states none. | Loading, fuel and the ramp mass in the profile. |
+| `CRIT-MB-005` | Ramp mass or MTOM exceeded before taxi | The loaded mass before taxi exceeds the profile's maximum ramp mass, or MTOM if it states none or no takeoff mass can be computed. | Loading, fuel, taxi fuel and the ramp mass in the profile. |
 | `CRIT-PF-002` | Runway insufficient for the required distance | The operational required distance exceeds the available distance (TORA or LDA). | Declared runway values, table distances, corrections and the safety factor. |
 | `CRIT-SYS-001` | No valid weighing report | The aircraft profile has no weighing report that is valid today (UTC), or several share the latest valid-from date. A report entered in advance is not used before its valid-from date. | The aircraft's weighing reports in Fleet. |
 | `CRIT-SYS-002` | Calculation failed unexpectedly | The mass and balance calculation raised an unexpected error. | Inputs and profile data; correct them and retry. |

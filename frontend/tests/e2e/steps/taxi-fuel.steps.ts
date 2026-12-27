@@ -31,3 +31,12 @@ Then('the load answer compares the mass before taxi with MTOM', async ({ page })
   await expect(row).toContainText('Mass before taxi')
   await expect(row).toContainText('MTOM')
 })
+
+Then('the load answer fails the mass before taxi against MTOM by {string} kg', async ({ page }, kg: string) => {
+  const view = page.getByTestId('decision-view')
+  const row = view.getByTestId('decision-row-load-ramp-mass')
+  await expect(row).toContainText('MTOM')
+  await expect(row).toContainText(new RegExp(`exceeds by ${kg}(\\.0)? kg`))
+  await expect(view.getByTestId('decision-row-load-tom')).toContainText('taxi fuel')
+  await expect(page.getByText('MTOM exceeded before taxi').first()).toBeVisible()
+})

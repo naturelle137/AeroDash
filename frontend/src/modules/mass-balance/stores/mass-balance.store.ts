@@ -879,13 +879,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
       // The result so far is the loading at engine start. With taxi fuel the takeoff values come
       // from a second run on the tanks as they are after taxi.
       const taxiKg = this.aircraft.powertrain === 'electric' ? 0 : this.taxiFuel.status === 'ok' ? this.taxiFuel.kg : 0
-      const ramp = checkRampMass({
-        loadedMassKg: result.takeoffCenterOfGravityPoint.mass,
-        taxiFuelKg: taxiKg,
-        maxRampMassKg: catDef.maxRampMass != null ? normalizeMassToKg(catDef.maxRampMass, profileMassUnit) : null,
-        maxTakeoffMassKg: input.maxTakeoffMass,
-      })
-      this.rampCheck = ramp
+      const loadedMassKg = result.takeoffCenterOfGravityPoint.mass
       let blocker: TaxiBlocker | null = this.aircraft.powertrain !== 'electric' && this.taxiFuel.status === 'invalid' ? 'taxi fuel' : null
       if (!blocker && taxiKg > 0) {
         const taken = this._takeTaxiFuel(taxiKg, input)
@@ -893,6 +887,15 @@ export const useMassBalanceStore = defineStore('massBalance', {
         else result = taken
       }
       this.taxiBlocker = blocker
+      const maxRampMassKg = catDef.maxRampMass != null ? normalizeMassToKg(catDef.maxRampMass, profileMassUnit) : null
+      const ramp = checkRampMass({
+        loadedMassKg,
+        taxiFuelKg: taxiKg,
+        maxRampMassKg,
+        maxTakeoffMassKg: input.maxTakeoffMass,
+        takeoffMassUnknown: blocker !== null,
+      })
+      this.rampCheck = ramp
 
       // Below the ramp limit, MTOM is checked on the takeoff mass of the run above.
       result.violations.push(...(ramp?.exceeded ? [{ type: 'RAMP_MASS_EXCEEDED' as const }] : []), ...stationLimitViolations)
@@ -915,7 +918,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
             return {
               id: 'CRIT-MB-005',
               severity: 'CRITICAL',
-              ...keyed(ramp?.basis === 'ramp' ? 'notif.mb.rampMass' : 'notif.mb.rampMtom'),
+              ...keyed(ramp?.basis === 'ramp' ? 'notif.mb.rampMass' : maxRampMassKg === null ? 'notif.mb.rampMtom' : 'notif.mb.rampMtomLoaded'),
               context: 'MassBalance.TotalMass',
               persistent: false,
               dismissible: true,

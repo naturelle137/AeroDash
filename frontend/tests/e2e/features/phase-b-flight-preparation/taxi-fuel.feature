@@ -41,3 +41,17 @@ Feature: Taxi fuel counts in the fuel need and lowers the takeoff mass
     Then the decision view reads the fuel as "taxi 9.0 kg"
     When the pilot opens the saved handover file
     Then the decision view reads the fuel as "taxi 3.0 kg + trip 29.0 kg + reserve 6.0 kg = 38.0 kg"
+
+  @e2e
+  Scenario Outline: An unusable taxi entry never hides an overloaded aircraft
+    Given the raw POH workflow viewport is <width> by <height>
+    When the pilot loads "420" kg payload and "60" kg fuel
+    And the pilot enters a direct trip fuel of "29" kg
+    And the pilot enters "<entry>" kg of taxi fuel
+    Then the load answer fails the mass before taxi against MTOM by "30" kg
+    And the decision view fits the viewport
+
+    Examples:
+      | entry | width | height |
+      | 8 l   | 1440  | 1000   |
+      | 900   | 390   | 844    |

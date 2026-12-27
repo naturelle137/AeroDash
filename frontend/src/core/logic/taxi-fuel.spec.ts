@@ -39,6 +39,16 @@ describe('checkRampMass (REQ-MB-039)', () => {
     expect(check(1004, 5, 1005)).toEqual({ massKg: 1004, limitKg: 1005, basis: 'ramp', exceeded: false })
     expect(check(1006, 5, 1005)).toMatchObject({ exceeded: true })
   })
+  it.each([
+    [1001, null, { limitKg: 1000, basis: 'mtom' }],
+    [1001, 1005, { limitKg: 1000, basis: 'mtom' }],
+    [1006, 1005, { limitKg: 1005, basis: 'ramp' }],
+  ] as const)('holds %s kg against a limit while no takeoff mass exists (ramp %s)', (loadedMassKg, maxRampMassKg, expected) => {
+    expect(checkRampMass({ loadedMassKg, taxiFuelKg: 0, maxRampMassKg, maxTakeoffMassKg: 1000, takeoffMassUnknown: true })).toEqual({ massKg: loadedMassKg, exceeded: true, ...expected })
+  })
+  it.each([null, 1005])('states no exceedance within MTOM while no takeoff mass exists (ramp %s)', (maxRampMassKg) => {
+    expect(checkRampMass({ loadedMassKg: 1000, taxiFuelKg: 0, maxRampMassKg, maxTakeoffMassKg: 1000, takeoffMassUnknown: true })).toBeNull()
+  })
   it('adds nothing without taxi fuel unless a stated ramp mass is exceeded', () => {
     expect(check(1001, 0, null)).toBeNull()
     expect(check(990, 0, 1005)).toBeNull()

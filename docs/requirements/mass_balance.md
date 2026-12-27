@@ -238,6 +238,8 @@ While a tank load is above its operational limit, the system shall retain the en
 
 If the loaded mass before taxi exceeds the profile's maximum ramp mass, or MTOM when the profile states no ramp mass, then the system shall show it as a failing Load value and emit a CRITICAL notification (`CRIT-MB-005`).
 
+While no takeoff mass can be computed, if the loaded mass exceeds MTOM but not the maximum ramp mass, then the system shall show it as a failing Load value against MTOM and emit `CRIT-MB-005`.
+
 **Status:** Implemented. Tests: `frontend/src/core/logic/taxi-fuel.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.
 
 ### REQ-MB-040: Maximum ramp mass entry

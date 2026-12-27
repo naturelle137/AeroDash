@@ -130,6 +130,48 @@ describe('taxi fuel that cannot be taken out (REQ-FE-064)', () => {
   })
 })
 
+describe('a loading above a limit without a takeoff mass (REQ-MB-039, REQ-FE-064)', () => {
+  // The fixed-tank loading is 770 kg.
+  const entries = [
+    ['invalid', 'fixed', { status: 'invalid' }],
+    ['more than usable', 'fixed', { status: 'ok', kg: 91 }],
+    ['no burn sequence', 'pair', { status: 'ok', kg: 5 }],
+  ] as const
+  const limits = [
+    ['MTOM without a ramp mass', { mtom: 750 }, { limitKg: 750, basis: 'mtom' }],
+    ['MTOM below the ramp mass', { mtom: 750, ramp: 800 }, { limitKg: 750, basis: 'mtom' }],
+    ['the ramp mass', { mtom: 750, ramp: 760 }, { limitKg: 760, basis: 'ramp' }],
+  ] as const
+
+  describe.each(entries)('%s', (_entry, kind, entry) => {
+    it.each(limits)('keeps %s failing', (_limit, limit, expected) => {
+      const store = load(kind, limit)
+      store.setTaxiFuel(entry, '')
+      expect(store.lastResult).toBeNull()
+      expect(store.rampCheck).toMatchObject({ exceeded: true, ...expected })
+      expect(store.notifications.filter((n) => n.severity === 'CRITICAL').map((n) => n.id)).toEqual(['CRIT-MB-005'])
+      expect(store.uiState).toBe('ERROR_CRITICAL')
+    })
+
+    it.each([{}, { ramp: 1005 }])('states no exceedance for a loading within the limits (%o)', (limit) => {
+      const store = load(kind, limit)
+      store.setTaxiFuel(entry, '')
+      expect(store.rampCheck?.exceeded ?? false).toBe(false)
+      expect(store.notifications.filter((n) => n.severity === 'CRITICAL')).toEqual([])
+    })
+  })
+
+  it('does not claim a missing ramp mass for a profile that states one', () => {
+    const key = (ramp?: number) => {
+      const store = load('fixed', { mtom: 750, ...(ramp ? { ramp } : {}) })
+      store.setTaxiFuel({ status: 'invalid' }, '')
+      return store.notifications.find((n) => n.id === 'CRIT-MB-005')!.messageKey
+    }
+    expect(key()).toBe('notif.mb.rampMtom')
+    expect(key(800)).toBe('notif.mb.rampMtomLoaded')
+  })
+})
+
 describe('maximum ramp mass in the profile (REQ-MB-040)', () => {
   const category = (extra: object) => AircraftProfileSchema.shape.certificationCategories.element.safeParse({
     category: 'Normal', mtom: 1000, maxZeroFuelMass: null, graphType: 'arm',

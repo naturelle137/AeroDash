@@ -59,13 +59,16 @@ export interface RampMassCheck {
 
 /**
  * The loaded mass before taxi against the maximum ramp mass, else MTOM, so that taxi fuel never
- * hides a loading above the limit. Null when neither taxi fuel is planned nor the ramp mass is
+ * hides a loading above the limit. Without a takeoff mass the loaded mass is also held against
+ * MTOM. Null when a takeoff mass exists, no taxi fuel is planned and no stated ramp mass is
  * exceeded: the takeoff mass check alone then covers the loading.
  */
-export function checkRampMass(input: { loadedMassKg: number; taxiFuelKg: number; maxRampMassKg: number | null; maxTakeoffMassKg: number }): RampMassCheck | null {
-  const { loadedMassKg, taxiFuelKg, maxRampMassKg, maxTakeoffMassKg } = input
+export function checkRampMass(input: { loadedMassKg: number; taxiFuelKg: number; maxRampMassKg: number | null; maxTakeoffMassKg: number; takeoffMassUnknown?: boolean }): RampMassCheck | null {
+  const { loadedMassKg, taxiFuelKg, maxRampMassKg, maxTakeoffMassKg, takeoffMassUnknown = false } = input
   const limitKg = maxRampMassKg ?? maxTakeoffMassKg
   const exceeded = !(loadedMassKg <= limitKg)
-  if (taxiFuelKg <= 0 && (maxRampMassKg === null || !exceeded)) return null
+  if (takeoffMassUnknown && !exceeded && !(loadedMassKg <= maxTakeoffMassKg))
+    return { massKg: loadedMassKg, limitKg: maxTakeoffMassKg, basis: 'mtom', exceeded: true }
+  if (taxiFuelKg <= 0 && (!exceeded || (maxRampMassKg === null && !takeoffMassUnknown))) return null
   return { massKg: loadedMassKg, limitKg, basis: maxRampMassKg === null ? 'mtom' : 'ramp', exceeded }
 }
