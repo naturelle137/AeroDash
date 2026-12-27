@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-26
+## [0.11.0] - 2026-12-27
 
 ### Added
 
@@ -19,8 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The aerodrome library keeps every saved aerodrome, grouped with its runway directions; add the opposite direction in one step.
 - Load, Fuel and Takeoff & landing show their Summary answer next to the inputs.
 - Plan return flight swaps the aerodromes, keeps the load and fills the tanks with the estimated arrival fuel for you to confirm.
-- Get the METAR of every aerodrome of the flight in one tap and use it per aerodrome, with the typed values it replaces named.
-- Save all your data in one file and restore or add it on another device, with a choice per conflict.
+- Get the weather of every aerodrome in one tap: proposals fit the planned time, TAF wind is marked as forecast, METAR values as observations, and replaced typed values are named.
+- With several forecast winds, each runway direction uses the least favourable one, and wind limits are judged on all of them.
+- Taxi and run-up fuel counts in the fuel need and lowers takeoff and landing mass; the mass before taxi is checked against an optional maximum ramp mass, else MTOM.
+- Save all your data in one file and restore or add it on another device, with a choice per conflict; phones use the share sheet, and organization workspaces offer it too.
+- Fleet and Privacy show whether the browser keeps the data, when the last copy was saved and whether data changed since; the app asks once for persistent storage.
 
 ### Changed
 
@@ -32,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On phones the first input is on the first screen, Summary and Briefing Pack share one bar, and one aerodrome's conditions fit one screen.
 - The point with all usable fuel burned is labelled "tanks empty" instead of landing; aircraft profiles accept an optional maximum landing mass.
 - The geometric obstacle gradient and its warning are removed; an obstacle entered per flight is offered for saving with the runway.
+- The forecast tool takes station and time from the flight; another aerodrome drops the values retrieved for the former one, typed values stay.
 
 ### Fixed
 
@@ -43,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Briefing Pack appendix states the entered wind reference and slope and no longer calls shown comparisons unavailable.
 - German words the surplus, runway conditions, wind, weather, dates and decimal numbers correctly.
 - Verifying an aircraft keeps its stored preparation.
+- A tank above its limit or a half-typed load no longer drops the saved loading on reload; the tank is shown against its limit.
+- Long aircraft names no longer widen the Fleet page on phones, and verification dates follow the language.
 
 ### Engineering
 
