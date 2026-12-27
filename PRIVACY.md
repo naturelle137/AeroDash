@@ -144,7 +144,9 @@ these caches are not fleet/session data and are not cleared by that action.
    local JSON file (also offered on the Fleet page and in the aerodrome
    library). Unreadable records and storage failures are reported in the file
    and view. A separate fleet backup remains available. Credentials and caches
-   are excluded; no data is transmitted.
+   are excluded; no data is transmitted. On a phone the file is handed to the
+   system share sheet; the app you choose there receives it. The app keeps the
+   time of the last copy and a checksum of its content on this device.
 2. **Delete All Data (Art. 17).** After explicit confirmation (typed
    confirmation phrase), clears the entire `aerodash-fleet` IndexedDB store
    plus the namespaced localStorage and sessionStorage keys defined above. The

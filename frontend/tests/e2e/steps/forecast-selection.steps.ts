@@ -9,6 +9,13 @@ When('the pilot selects a forecast location and time', async ({ page }) => {
   await forecast.getByLabel('Location', { exact: true }).fill('Test airfield')
   await forecast.getByLabel('Local date and time').fill('2030-06-01T12:30')
 })
+When('the pilot selects the arrival time for the forecast', async ({ page }) => {
+  const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
+  await forecast.getByLabel('Flight phase').selectOption('arrival')
+  await expect(forecast).toContainText('Station from the flight: TEST')
+  await expect(forecast.getByLabel('Location', { exact: true })).toHaveCount(0)
+  await forecast.getByLabel('Local date and time').fill('2030-06-01T12:30')
+})
 Then('the forecast is unavailable and manual wind remains unchanged', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Check METAR' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Time-specific forecast' }).getByRole('status').first()).toContainText('Selection changed; retrieve the forecast again')
@@ -21,7 +28,7 @@ Then('the forecast selection and manual wind remain available offline', async ({
   await expect(forecast).toContainText('pilot-entered values are not an official forecast')
   await expect(forecast).toContainText('temperature missing or invalid, QNH missing or invalid, wind missing or invalid')
   await expect(forecast.getByLabel('Flight phase')).toHaveValue('arrival')
-  await expect(forecast.getByLabel('Location', { exact: true })).toHaveValue('Test airfield')
+  await expect(forecast).toContainText('Station from the flight: TEST')
   await expect(forecast.getByLabel('Local date and time')).toHaveValue('2030-06-01T12:30')
   await expect(page.locator('#wind-speed')).toHaveValue('20')
 })
@@ -59,7 +66,7 @@ When('the pilot applies synthetic forecast values offline', async ({ page }) => 
   await page.getByRole('radio', { name: 'Derive from QNH and field elevation', exact: true }).check()
   await expect(page.locator('#weather-qnh')).toHaveValue('1013')
   await expect(page.locator('#prep-card-weather')).toContainText('pilot-declared QNH time type: issue')
-  await expect(page.locator('#prep-card-weather')).toContainText('Pilot-entered forecast for arrival, Test airfield, 2030-06-01 12:30 local time')
+  await expect(page.locator('#prep-card-weather')).toContainText('Pilot-entered forecast for arrival, TEST, 2030-06-01 12:30 local time')
 })
 Then('a manual override clears forecast provenance', async ({ page }) => {
   await page.locator('#weather-temperature').fill('26')
@@ -68,11 +75,10 @@ Then('a manual override clears forecast provenance', async ({ page }) => {
 
 When('the pilot retrieves a synthetic hourly forecast', async ({ page }) => {
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
-  await page.route('https://wxdecoder.com/api/airports/kdfw/weather/forecast', route => route.fulfill({ json: { airportIdent: 'KDFW', freshness: { forecastFetchedAt: new Date().toISOString(), stale: false }, hourly: [{ time: '2030-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] }, headers: { 'access-control-allow-origin': '*' } }))
+  await page.route('https://wxdecoder.com/api/airports/test/weather/forecast', route => route.fulfill({ json: { airportIdent: 'TEST', freshness: { forecastFetchedAt: new Date().toISOString(), stale: false }, hourly: [{ time: '2030-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] }, headers: { 'access-control-allow-origin': '*' } }))
   const local = new Date('2030-06-01T12:00:00Z')
   const pad = (n: number) => String(n).padStart(2, '0')
   const time = `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}T${pad(local.getHours())}:${pad(local.getMinutes())}`
-  await forecast.getByLabel('Location', { exact: true }).fill('KDFW')
   await forecast.getByLabel('Local date and time').fill(time)
   await forecast.getByRole('button', { name: 'Retrieve US forecast' }).click()
   await expect(forecast).toContainText('Forecast QNH: unavailable')
@@ -89,7 +95,6 @@ Then('the retrieved forecast evidence is captured as {string}', async ({ page, $
   await page.screenshot({ path })
   await $testInfo.attach(`retrieved-forecast-${width}`, { path, contentType: 'image/png' })
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
-  await forecast.getByLabel('Location', { exact: true }).fill('Test airfield')
   await forecast.getByLabel('Local date and time').fill('2030-06-01T12:30')
   await page.locator('#weather-wind-speed').fill('20')
 })
@@ -148,14 +153,13 @@ const hourLocal = () => {
 }
 async function retrieveUs(page: Page, body: unknown): Promise<void> {
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
-  await page.unroute('https://wxdecoder.com/api/airports/kdfw/weather/forecast')
-  await page.route('https://wxdecoder.com/api/airports/kdfw/weather/forecast', route => route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } }))
-  await forecast.getByLabel('Location', { exact: true }).fill('KDFW')
+  await page.unroute('https://wxdecoder.com/api/airports/test/weather/forecast')
+  await page.route('https://wxdecoder.com/api/airports/test/weather/forecast', route => route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } }))
   await forecast.getByLabel('Local date and time').fill(hourLocal())
   await forecast.getByRole('button', { name: 'Retrieve US forecast' }).click()
 }
 When('the pilot retrieves a malformed synthetic forecast', async ({ page }) => {
-  await retrieveUs(page, { airportIdent: 'KDFW', hourly: 'invalid' })
+  await retrieveUs(page, { airportIdent: 'TEST', hourly: 'invalid' })
 })
 Then('the malformed forecast is rejected and manual wind remains unchanged', async ({ page }) => {
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })
@@ -164,7 +168,7 @@ Then('the malformed forecast is rejected and manual wind remains unchanged', asy
   await expect(page.locator('#wind-speed')).toHaveValue('20')
 })
 When('the pilot retrieves an outdated synthetic forecast', async ({ page }) => {
-  await retrieveUs(page, { airportIdent: 'KDFW', freshness: { forecastFetchedAt: new Date().toISOString(), stale: true }, hourly: [{ time: '2030-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] })
+  await retrieveUs(page, { airportIdent: 'TEST', freshness: { forecastFetchedAt: new Date().toISOString(), stale: true }, hourly: [{ time: '2030-06-01T12:00:00Z', tempF: 68, windDir: 'N', windSpeedKt: 10 }] })
 })
 Then('the outdated forecast cannot replace manual wind', async ({ page }) => {
   const forecast = page.getByRole('region', { name: 'Time-specific forecast' })

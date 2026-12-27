@@ -2,7 +2,7 @@ import { derivePressureAltitude } from '@/core/logic/pressure-altitude'
 import { normalizeManualRunway, type ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { temperatureC } from '@/core/logic/temperature'
 import type { TemperatureUnit } from '@/core/domain/units'
-import { correctionWindComponents, runwayWindReferences, type WindReference } from '@/core/logic/wind-components'
+import { correctionWindComponents, runwayWindReferences, type OtherWind, type WindReference } from '@/core/logic/wind-components'
 import { parseLookupNumber } from './poh-inspection'
 import type { AvailableDistancesM } from './corrected-distances'
 import { formatNumber as formatLocalised, translate } from '@/shared/i18n/translate'
@@ -15,6 +15,7 @@ export type LegWeather = {
   wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }
   /** Reference of the wind direction: true for retrieved wind, else the pilot's choice for this aerodrome. */
   windReference: WindReference
+  otherWinds?: readonly OtherWind[]
 }
 
 export type DestinationLeg = {
@@ -52,6 +53,6 @@ export function resolveDestinationLeg(record: ManualRunwayRecord, weather: LegWe
   const temperature: DestinationLeg['temperature'] = entered === null
     ? { status: 'missing', message: weather.temperature.trim() ? translate('perf.leg.tempNotUsable', { place }) : translate(name === 'destination' ? 'perf.leg.enterTemp' : 'perf.leg.enterTempAlternate', { place }) }
     : { status: 'ready', c: temperatureC(entered, weather.temperatureUnit), text: `${weather.temperature.trim()} ${weather.temperatureUnit}` }
-  const wind = correctionWindComponents({ ...weather.wind, runwayHeading: runway.heading === undefined ? '' : String(runway.heading), ...runwayWindReferences(runway), windReference: weather.windReference })
+  const wind = correctionWindComponents({ ...weather.wind, runwayHeading: runway.heading === undefined ? '' : String(runway.heading), ...runwayWindReferences(runway), windReference: weather.windReference, otherWinds: weather.otherWinds })
   return { record, place, pressureAltitude, temperature, wind }
 }

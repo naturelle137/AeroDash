@@ -5,7 +5,7 @@ Feature: Time-specific forecast selection
     When I import and verify a synthetic POH profile for registration "D-EBPN" declaring type "P208" and maximum mass 650 kg
     And the pilot selects the imported aircraft "D-EBPN" in Flight Prep
     And the pilot enters runway heading "270", wind from "330" and speed "20" "kt"
-    And the pilot selects a forecast location and time
+    And the pilot selects the arrival time for the forecast
     Then the forecast is unavailable and manual wind remains unchanged
     When the pilot retrieves a synthetic DWD forecast
     Then the DWD forecast evidence is captured as "<width>"

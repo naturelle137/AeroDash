@@ -3,6 +3,7 @@
  * or store fails raw-text.spec.ts: word it from the catalogue, or list it here with the reason.
  */
 export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; readonly texts: readonly string[] }>> = {
+  'shared/utils/hand-over-file.ts': { why: 'A media query.', texts: ['(pointer: coarse)'] },
   'modules/aircraft/services/data-rights.service.ts': {
     why: 'Reasons of a wipe report; the screen states only the number of failures.',
     texts: [
@@ -60,6 +61,7 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
   'modules/export/export-gate.ts': {
     why: 'Stable labels of typed entries, shown through pilotEntryLabel; the action label carries a labelKey.',
     texts: [
+      'Taxi fuel',
       'Wind panel runway heading',
       'headwind component',
       'runway slope',
@@ -219,6 +221,10 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
   'modules/fuel-endurance/services/use-fuel-planning.ts': {
     why: 'Shown through fuelText.',
     texts: [
+      'Choose an explicit named burn sequence for all category-available tanks.',
+      'Enter a taxi fuel amount of at most the usable fuel on board.',
+      'Taxi fuel',
+      'Taxi fuel entered',
       'US gal',
       'Litres and US gallons are unavailable: {}; no fallback density is used.',
       'Enter explicit nonnegative Trip Fuel. Blank fields are unconfigured.',
@@ -263,7 +269,9 @@ export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; rea
   'modules/mass-balance/services/decision-view-input.ts': {
     why: 'Names of missing inputs, mapped by decision-view-format.',
     texts: [
+      'taxi fuel',
       '{} (aircraft profile)',
+      'load of {}',
       'loading within limits',
       'certification category',
       'takeoff inside the envelope',

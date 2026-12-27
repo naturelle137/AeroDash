@@ -55,6 +55,8 @@ export interface IncomingData {
   activeAircraftId: string | null
   units: UnitPreferences | null
   notes: Annotation[]
+  /** What the file says it could not include. */
+  omissions: string[]
 }
 
 export type ItemKind = 'aircraft' | 'aerodrome' | 'preparation' | 'flight' | 'units' | 'notes'
@@ -68,6 +70,10 @@ export interface RestoreItem {
   misfit?: boolean
   /** The file holds a preparation for an aircraft that is neither in it nor here. */
   orphan?: boolean
+  /** The file's flight is taken, but its return flight does not fit the resulting aircraft. */
+  returnDropped?: boolean
+  /** Replacing this aircraft removes loads stored here for other stations. */
+  loadsDropped?: boolean
 }
 export type Choices = Readonly<Record<string, 'mine' | 'file'>>
 
@@ -117,7 +123,7 @@ export async function parseDataFile(text: string): Promise<IncomingData> {
   let doc: unknown
   try { doc = JSON.parse(text) } catch { throw invalid() }
   if (!isObject(doc)) throw new LocalizedError('data.err.foreign')
-  const empty: IncomingData = { aircraft: [], aerodromes: [], preparations: new Map(), flight: null, activeAircraftId: null, units: null, notes: [] }
+  const empty: IncomingData = { aircraft: [], aerodromes: [], preparations: new Map(), flight: null, activeAircraftId: null, units: null, notes: [], omissions: [] }
 
   if ('exportSchemaVersion' in doc) {
     if (typeof doc.exportSchemaVersion === 'number' && doc.exportSchemaVersion > 1) throw new LocalizedError('data.err.newer')
@@ -179,7 +185,8 @@ export async function parseDataFile(text: string): Promise<IncomingData> {
   const stored = check(Records, doc.notes ?? [])
   const notes = parseStored(JSON.stringify(stored))
   if (notes.length !== stored.length) throw invalid()
-  return { aircraft, aerodromes, preparations, flight: isEmptyFlight(flight) ? null : flight, activeAircraftId: flight.activeAircraftId, units, notes }
+  const omissions = check(z.array(z.string().max(500)).max(500), doc.omissions ?? [])
+  return { aircraft, aerodromes, preparations, flight: isEmptyFlight(flight) ? null : flight, activeAircraftId: flight.activeAircraftId, units, notes, omissions }
 }
 
 function signoffOf(value: unknown): RestoredSignoff | null {
@@ -279,6 +286,46 @@ function routeName(flight: Flight): string {
   return to ? `${from} → ${to}` : from
 }
 
+// ─── Change since the last copy ──────────────────────────────────────────────
+
+/**
+ * Whether a preparation holds more than what the app sets by itself. Selecting an aircraft already
+ * marks stations as touched, so the loads and the category are compared with their initial values.
+ */
+function hasEntries(session: SessionPayload, profile: AircraftProfile | undefined): boolean {
+  if (profile && session.activeCategory !== (profile.certificationCategories[0]?.category ?? null)) return true
+  return session.stations.some(({ index, weight, estimated }) => {
+    const point = profile?.loadPoints[index]
+    const initial = point?.defaultQuantity ?? 0
+    // The second value is what "reset loads" leaves in a fuel tank.
+    return estimated || (weight !== initial && weight !== Math.max(initial, point?.fuelTank?.unusableFuel ?? 0))
+  })
+}
+
+/**
+ * Fingerprint of what a copy is for: aircraft, aerodromes and preparations. Save times, the selected
+ * aircraft and preparations that hold only initial values do not count.
+ */
+export async function deviceDigest(): Promise<string> {
+  const device = await readDevice()
+  const sessions = new Map<string, unknown>(Object.entries(device.stash))
+  if (device.active) sessions.set(device.active.aircraftId, device.active)
+  const loads = [...sessions].flatMap(([id, value]) => {
+    const result = migrateSessionPayload(value)
+    const profile = device.profiles.find((p) => p.id === id)
+    return result.kind === 'migrated' && hasEntries(result.payload, profile) ? [[id, sessionData(result.payload)]] : []
+  })
+  const body = {
+    aircraft: Object.fromEntries(device.profiles.map((profile) => [profile.id, { ...aircraftData(profile), status: profile.status, verification: profile.verification }])),
+    aerodromes: aerodromeRecords(device.aerodromes).map(({ savedAt: _savedAt, weatherSurface: _surface, ...record }) => record)
+      .sort((a, b) => `${a.runway.aerodrome} ${a.runway.designator}`.localeCompare(`${b.runway.aerodrome} ${b.runway.designator}`)),
+    loads: Object.fromEntries(loads),
+    drafts: Object.fromEntries(Object.entries(device.drafts).map(([id, value]) => [id, draftData(FlightPrepDraftSchema.safeParse(value).data)])),
+    flight: device.flight && flightData(device.flight, (id) => id),
+  }
+  return dataDigest(JSON.parse(JSON.stringify(body)) as Record<string, unknown>)
+}
+
 // ─── Plan ────────────────────────────────────────────────────────────────────
 
 /** What the file holds against this device, and the writes the choices lead to. */
@@ -371,7 +418,14 @@ export async function planRestore(incoming: IncomingData, choices: Choices = {})
   // Loads stored for other stations than the replaced aircraft now has would land in the wrong ones.
   for (const profile of puts) {
     const before = device.profiles.find((p) => p.id === profile.id)
-    if (before && !changed.has(profile.id) && !same(stationNames(before), stationNames(profile)) && sessions.delete(profile.id)) changed.add(profile.id)
+    if (before && !changed.has(profile.id) && !same(stationNames(before), stationNames(profile)) && sessions.has(profile.id)) {
+      const stored = migrateSessionPayload(sessions.get(profile.id))
+      sessions.delete(profile.id)
+      changed.add(profile.id)
+      if (stored.kind !== 'migrated' || !hasEntries(stored.payload, before)) continue
+      const fileId = [...idMap].find(([, id]) => id === profile.id)![0]
+      items.find((entry) => entry.key === `aircraft:${fileId}`)!.loadsDropped = true
+    }
   }
 
   // The current flight: route, conditions, departure runway, return flight and the selected aircraft.
@@ -386,6 +440,7 @@ export async function planRestore(incoming: IncomingData, choices: Choices = {})
         ? { ...theirs.slot, session: { ...theirs.slot.session, aircraftId: idOf(theirs.slot.session.aircraftId) }, entries: { ...theirs.slot.entries, aircraftId: idOf(theirs.slot.entries.aircraftId) } }
         : null
       flight = { ...theirs, slot }
+      if (theirs.slot && !slot) items[items.length - 1]!.returnDropped = true
       takesFlight = true
       if (theirs.activeAircraftId) activeId = idOf(theirs.activeAircraftId)
       // A former copy holds no flight plan: the one here stays.

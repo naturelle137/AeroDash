@@ -1,6 +1,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { formatWhen } from '@/shared/i18n/date-text'
-import { localizeWeatherSource } from '@/modules/weather/source-text'
+import { describeSource, observationMisfit } from '@/modules/weather/plan-time'
+import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { qnhWarning } from '@/core/logic/entry-checks'
 import { convertQnhText, derivePressureAltitude, type PressureAltitudeDraft } from '@/core/logic/pressure-altitude'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -71,9 +72,9 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
   const qnhProvenance = computed(() => {
     const { source } = qnhResolved.value
     if (source === 'manual') return translate('perf.prov.manual')
-    if (source === 'metar' && qnhResolved.value.source === 'metar') return translate('perf.prov.metar', { station: qnhResolved.value.station, time: formatWhen(qnhResolved.value.time) })
+    if (source === 'metar' && qnhResolved.value.source === 'metar') return translate('perf.prov.metar', { station: qnhResolved.value.station, time: formatWhen(qnhResolved.value.time) }) + observationMisfit(qnhResolved.value.time, useFlightPlanStore().departureTime)
     if (source === 'none') return translate('perf.prov.noneQnh')
-    return translate('perf.prov.weather', { source: localizeWeatherSource(weather.sourceOf('qnh')) ?? translate('perf.prov.manualEntry'), state: weather.sourceOf('qnh') ? translate(weather.verified.qnh ? 'perf.prov.verified' : 'perf.prov.unverified') : '' })
+    return translate('perf.prov.weather', { source: describeSource(weather.sourceOf('qnh'), useFlightPlanStore().departureTime) ?? translate('perf.prov.manualEntry'), state: weather.sourceOf('qnh') ? translate(weather.verified.qnh ? 'perf.prov.verified' : 'perf.prov.unverified') : '' })
   })
   const derivation = computed(() => derivePressureAltitude(effectiveDraft.value))
   const copiedFromRunway = computed(() => runwayCopy.value !== null
@@ -204,5 +205,6 @@ export function usePressureAltitudeInput(aircraftId: () => string | null = () =>
     }
   }
 
-  return { warnings, qnhConfirmation, method, effectiveMethod, fromDeparture, departureElevation, direct, directUnit, draft, effectiveDraft, qnhResolved, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
+  return {
+    qnhResolved, warnings, qnhConfirmation, method, effectiveMethod, fromDeparture, departureElevation, direct, directUnit, draft, effectiveDraft, qnhProvenance, notice, derivation, savedRunway, copiedFromRunway, elevationProvenance, resolution, revision, useRunwayElevation, snapshot, restore }
 }

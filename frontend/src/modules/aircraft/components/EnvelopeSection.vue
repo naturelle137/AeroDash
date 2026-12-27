@@ -93,6 +93,38 @@
         />
       </div>
 
+      <!-- Maximum ramp mass -->
+      <div class="field-group">
+        <label :for="`${sectionId}-ramp-${catIdx}`">
+          {{ t('wiz.env.ramp') }}{{ unitSuffix(units?.mass) }} <span class="optional-tag">{{ t('wiz.env.optional') }}</span>
+        </label>
+        <DecimalInput
+          :id="`${sectionId}-ramp-${catIdx}`"
+          :model-value="cat.maxRampMass ?? null"
+          :allow-null="true"
+          :min="0.001"
+          thousands-ambiguous
+          :ambiguity-label="t('wiz.env.ambRamp')"
+          :placeholder="t('wiz.env.optionalPlaceholder')"
+          @update:model-value="(v) => patchCategory(catIdx, { maxRampMass: v })"
+        />
+      </div>
+      <div v-if="cat.maxRampMass != null" class="field-group">
+        <label :for="`${sectionId}-ramp-source-${catIdx}`">
+          {{ t('wiz.env.rampSource') }} <span class="required-tag">*</span>
+        </label>
+        <input
+          :id="`${sectionId}-ramp-source-${catIdx}`"
+          type="text"
+          maxlength="200"
+          required
+          :value="cat.maxRampMassSource ?? ''"
+          :placeholder="t('wiz.env.rampSourcePlaceholder')"
+          @input="patchCategory(catIdx, { maxRampMassSource: ($event.target as HTMLInputElement).value })"
+        />
+        <span v-if="!cat.maxRampMassSource?.trim()" class="field-error" role="alert">{{ t('wiz.env.rampSourceError') }}</span>
+      </div>
+
       <!-- Graph type -->
       <div class="field-group">
         <span class="label-row">

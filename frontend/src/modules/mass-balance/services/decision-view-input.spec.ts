@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { buildDecisionViewInput, runwayDraftMissing, type DecisionContext, type FuelContext, type RunwayContext } from './decision-view-input'
 import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
+import { decisionView } from '@/core/logic/decision-view'
+import { checkRampMass } from '@/core/logic/taxi-fuel'
 
 const ENVELOPE = [
   { armOrMoment: 0.8, mass: 500 }, { armOrMoment: 0.8, mass: 1000 }, { armOrMoment: 1.2, mass: 1000 }, { armOrMoment: 1.2, mass: 500 },
@@ -31,6 +33,36 @@ const context = (over: Partial<DecisionContext> = {}): DecisionContext => ({
   hasAircraft: true, electric: false, result: result(), takeoffSource: ready(900), landingSource: ready(850),
   tripArrival: { massKg: 850, armM: 1, momentKgM: 850 }, arrivalMissing: { label: 'trip duration', anchor: 'fe-trip' },
   limits: { mtomKg: 1000, mlmKg: null }, envelope: ENVELOPE, graphType: 'arm', fuel: fuel(), runways: [runway()], stationAnchor: 'station-0', ...over,
+})
+
+describe('buildDecisionViewInput taxi fuel (REQ-FE-064, REQ-MB-039)', () => {
+  const taxiBlocker = { label: 'burn sequence', anchor: 'fe-sequence' }
+  const blocked = context({ result: null, takeoffSource: { status: 'unavailable', reason: 'x' }, landingSource: { status: 'unavailable', reason: 'x' }, taxiBlocker, ramp: { massKg: 1003, limitKg: 1000, basis: 'mtom' } })
+
+  it('names the input that keeps the taxi fuel in the tanks on every takeoff value, and keeps the mass before taxi', () => {
+    const view = buildDecisionViewInput({ ...blocked, runways: [runway({ corrected: [], masses: { takeoff: blocked.takeoffSource, landing: blocked.landingSource } })] })
+    for (const answer of [view.load.takeoff, view.load.landing, view.runways[0]!.takeoffRoll]) expect(answer).toMatchObject({ status: 'missing', input: taxiBlocker })
+    expect(view.load.ramp).toMatchObject({ massKg: 1003 })
+  })
+
+  it.each([
+    ['invalid entry, no ramp mass', 'taxi fuel', null, 1000, 'mtom'],
+    ['invalid entry, ramp mass', 'taxi fuel', 1050, 1000, 'mtom'],
+    ['more than usable, no ramp mass', 'taxi fuel', null, 1000, 'mtom'],
+    ['more than usable, ramp mass exceeded', 'taxi fuel', 1002, 1002, 'ramp'],
+  ] as const)('keeps a failing Load pair without a takeoff mass: %s', (_name, label, maxRampMassKg, limit, basis) => {
+    const ramp = checkRampMass({ loadedMassKg: 1003, taxiFuelKg: 0, maxRampMassKg, maxTakeoffMassKg: 1000, takeoffMassUnknown: true })
+    expect(ramp).toMatchObject({ basis })
+    const view = decisionView(buildDecisionViewInput({ ...blocked, taxiBlocker: { label, anchor: 'fe-taxi' }, ramp }))
+    const rows = view.blocks[0]!.rows
+    expect(rows.find((row) => row.id === 'ramp-mass')).toMatchObject({ kind: 'pair', value: 1003, limit, failing: true })
+    expect(rows.find((row) => row.id === 'tom')).toMatchObject({ kind: 'missing', input: { label } })
+  })
+
+  it('names an unusable taxi entry as the input the fuel need lacks', () => {
+    const view = buildDecisionViewInput(context({ fuel: fuel({ requiredKg: null, taxi: 'invalid' }) }))
+    expect(view.fuel!.required).toMatchObject({ status: 'missing', input: { label: 'taxi fuel', anchor: 'fe-taxi' } })
+  })
 })
 
 describe('buildDecisionViewInput alternate fuel', () => {
@@ -260,6 +292,23 @@ describe('buildDecisionViewInput alternate landing', () => {
   })
   it('names a missing alternate LDA', () => {
     expect(group({ landings: [alternate({ ldaM: null })] }).lda).toMatchObject({ status: 'missing', input: { label: 'LDA of the alternate runway' } })
+  })
+})
+
+describe('buildDecisionViewInput with an empty or rejected station', () => {
+  const named = { status: 'missing', input: { label: 'load of Main tank', anchor: 'station-3' } }
+  const blocked = { status: 'unavailable' as const, reason: 'r' }
+
+  it('names that station as the one missing input of every answer that needs the loading', () => {
+    const built = buildDecisionViewInput(context({
+      result: null, takeoffSource: blocked, landingSource: blocked, emptyStation: { index: 3, name: 'Main tank' }, fuel: fuel({ usableKg: null }),
+      runways: [runway({ corrected: [], masses: { takeoff: blocked, landing: blocked } })],
+    }))
+    expect(built.load.takeoff).toEqual(named)
+    expect(built.load.landing).toEqual(named)
+    expect(built.fuel!.usable).toEqual(named)
+    const [run] = built.runways
+    for (const row of [run!.takeoffRoll, run!.takeoffDistance, run!.landingDistance, run!.landingRoll]) expect(row).toEqual(named)
   })
 })
 

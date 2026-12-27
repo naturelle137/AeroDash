@@ -127,6 +127,8 @@ export interface LoadInput {
   /** Trip-arrival point; never the all-usable-fuel-burned point. */
   readonly landing: Answer<{ readonly point: CgPointInput }>
   readonly mtomKg: number
+  /** The loaded mass before taxi against the ramp limit; absent when the takeoff mass check alone covers it. */
+  readonly ramp?: { readonly massKg: number; readonly limitKg: number; readonly basis: 'ramp' | 'mtom' } | null
   /** Null when the profile states no landing limit. */
   readonly mlmKg: number | null
   readonly envelope: EnvelopePoint[]
@@ -140,11 +142,12 @@ export interface LoadInput {
 
 export interface FuelInput {
   readonly usable: Answer<{ readonly usableKg: number }>
-  /** Trip plus reserve plus an entered extra, for either planning method. */
+  /** Entered taxi fuel plus trip plus reserve plus an entered extra, for either planning method. */
   readonly required: Answer<{
     readonly requiredKg: number
     readonly reserveMinutes: number | null
     /** The addends of `requiredKg`; the extra is null or absent without an entry. */
+    readonly taxiKg?: number | null
     readonly tripKg?: number
     readonly reserveKg?: number | null
     readonly extraKg?: number | null
@@ -219,6 +222,7 @@ function cgRow(id: string, label: string, point: CgPointInput, load: LoadInput):
 function loadBlock(load: LoadInput): DecisionBlock {
   const rows: DecisionRow[] = []
   const { takeoff, landing } = load
+  if (load.ramp) rows.push(pair('ramp-mass', 'Mass before taxi', load.ramp.basis === 'ramp' ? 'maximum ramp mass' : 'MTOM', 'max', load.ramp.massKg, load.ramp.limitKg))
   rows.push(takeoff.status === 'ok'
     ? pair('tom', 'Takeoff mass (TOM)', 'MTOM', 'max', takeoff.point.massKg, load.mtomKg)
     : missing('tom', 'Takeoff mass (TOM)', takeoff.input))
@@ -252,14 +256,16 @@ function fuelBlock(fuel: FuelInput): DecisionBlock {
     const reserveKg = fuel.required.reserveKg ?? null
     const extraKg = fuel.required.extraKg ?? null
     const extraMinutes = fuel.required.extraMinutes ?? null
-    const tripKg = fuel.required.tripKg ?? requiredKg - (reserveKg ?? 0) - (extraKg ?? 0)
+    const taxiKg = fuel.required.taxiKg ?? null
+    const tripKg = fuel.required.tripKg ?? requiredKg - (taxiKg ?? 0) - (reserveKg ?? 0) - (extraKg ?? 0)
     const alternate = fuel.alternate ?? null
     if (alternate && alternate.status !== 'ok') {
       row = missing('fuel', label, alternate.input)
-    } else if (!alternate && extraKg === null) {
+    } else if (!alternate && extraKg === null && taxiKg === null) {
       row = pair('fuel', label, reserveKg === null && reserveMinutes === null ? 'trip' : 'trip + reserve', 'min', fuel.usable.usableKg, requiredKg)
     } else {
       const parts = [
+        ...(taxiKg === null ? [] : [{ label: 'taxi', value: taxiKg }]),
         { label: 'trip', value: tripKg },
         ...(alternate ? [{ label: 'alternate', value: alternate.alternateKg }] : []),
         ...(reserveKg === null ? [] : [{ label: 'reserve', value: reserveKg }]),

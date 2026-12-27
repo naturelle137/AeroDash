@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { nextTick } from 'vue'
 import { testPohAircraft } from '../../tests/fixtures/poh-aircraft'
 import { fleetRepository } from '@/modules/aircraft/services/fleet.repository'
 import { wipeAllLocalData, exportAllProfiles, serializeBulkExport } from '@/modules/aircraft/services/data-rights.service'
@@ -11,7 +12,10 @@ import { groupRunwayRecords, recoverAerodromes, serializeAerodromes, aerodromeRe
 import { emptyFlightPlan } from '@/modules/flight-plan/services/flight-plan.repository'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { dataDigest, exportPersonalData } from './personal-data-export'
-import { applyRestore, parseDataFile, planRestore, type Choices } from './data-file'
+import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import type { AircraftContext } from '@/modules/mass-balance/stores/mass-balance.types'
+import { useSessionPersistenceStore } from './session-persistence.store'
+import { applyRestore, deviceDigest, parseDataFile, planRestore, type Choices } from './data-file'
 import { RESTORE_DB_NAME, recoverInterruptedRestore, restoreNotice, writeAllOrNothing } from './restore-journal'
 
 const LIBRARY = 'aerodash.performance.recent-airports.v1'
@@ -96,6 +100,18 @@ describe('one file saves and restores everything', () => {
     const again = await planRestore(await parseDataFile(file))
     expect(again.items.every((item) => item.state === 'same')).toBe(true)
     expect(again.writes).toEqual({ local: {}, fleet: [] })
+  })
+
+  it('carries an empty station entry through the active loading and the return flight', async () => {
+    await deviceA()
+    const incomplete = (weight: number | null) => ({ ...session(1), stations: [{ index: 0, weight, touched: true, verified: true }] })
+    localStorage.setItem(SESSION, JSON.stringify(incomplete(null)))
+    localStorage.setItem(SLOT, JSON.stringify({ ...stored(SLOT), session: incomplete(null) }))
+    const file = await save()
+    await emptyDevice()
+    await restore(file)
+    expect(stored(SESSION).stations[0].weight).toBeNull()
+    expect(stored(SLOT).session.stations[0].weight).toBeNull()
   })
 
   it('keeps what is here unless the pilot picks the file, item by item', async () => {
@@ -270,5 +286,119 @@ describe('one file saves and restores everything', () => {
     expect(stored(SLOT).session.aircraftId).toBe(verified.id)
     expect(stored(STASH)).toBeNull()
     expect(loadRestoredSignoffs()).toEqual({})
+  })
+})
+
+describe('change since the last copy', () => {
+  it('ignores save times, the selection and untouched loads, and sees every real change', async () => {
+    await deviceA()
+    const before = await deviceDigest()
+    localStorage.setItem(SESSION, JSON.stringify({ ...session(82), savedAt: '2026-04-01T00:00:00Z' }))
+    localStorage.setItem(DRAFT, JSON.stringify({ version: 1, drafts: { [ID]: { ...draft('60'), savedAt: '2026-04-01T00:00:00Z' } } }))
+    localStorage.setItem(STASH, JSON.stringify({ [LOCAL_ID]: { ...session(0, LOCAL_ID), stations: [{ index: 0, weight: 0, touched: false, verified: false }] } }))
+    expect(await deviceDigest()).toBe(before)
+
+    const changes: (() => unknown)[] = [
+      () => localStorage.setItem(SESSION, JSON.stringify(session(83))),
+      () => localStorage.setItem(DRAFT, JSON.stringify({ version: 1, drafts: { [ID]: draft('61') } })),
+      () => localStorage.setItem(PLAN, JSON.stringify({ ...plan(), alternateMinutes: '25' })),
+      () => localStorage.setItem(LIBRARY, serializeAerodromes(groupRunwayRecords([runway('EDAA', '09', 950)]))),
+      () => fleetRepository.update(aircraft({ model: 'Other' })),
+    ]
+    let last = before
+    for (const change of changes) {
+      await change()
+      const next = await deviceDigest()
+      expect(next).not.toBe(last)
+      last = next
+    }
+  })
+})
+
+describe('a preparation the app filled by itself is not an entry', () => {
+  const point = aircraft().loadPoints[0]!
+  const loadPoints = [
+    point,
+    { ...point, name: 'Baggage', kind: 'baggage', occupancy: undefined, defaultQuantity: 5 },
+    { ...point, name: 'Fuel', kind: 'fuel', occupancy: undefined, unit: 'L', fuelTank: { fuelType: 'AvGas 100LL', usableCapacity: 100, unusableFuel: 3, density: 0.72, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
+  ] as AircraftProfile['loadPoints']
+
+  /** The real stores: select the aircraft, let autosave write, and change what the case says. */
+  async function prepare(change: (store: ReturnType<typeof useMassBalanceStore>) => void = () => {}) {
+    const persistence = useSessionPersistenceStore()
+    persistence.startWatching()
+    const store = useMassBalanceStore()
+    store.loadProfile(aircraft({ loadPoints }) as unknown as AircraftContext)
+    await nextTick()
+    change(store)
+    await nextTick()
+    persistence.flushPendingSave()
+    await vi.waitFor(() => expect(stored(SESSION)?.stations).toHaveLength(3))
+    return store
+  }
+
+  it.each([
+    ['only selected', () => {}],
+    ['loads reset', (store: ReturnType<typeof useMassBalanceStore>) => store.resetPayload()],
+    ['a load typed and taken back', (store: ReturnType<typeof useMassBalanceStore>) => { store.updateStationWeight(0, 80); store.updateStationWeight(0, 0) }],
+  ])('%s: no change since the copy', async (_name, change) => {
+    await fleetRepository.create(aircraft({ loadPoints }))
+    const before = await deviceDigest()
+    await prepare(change)
+    // The app itself marks stations as touched.
+    expect(stored(SESSION).stations.some((station: { touched: boolean }) => station.touched)).toBe(true)
+    expect(await deviceDigest()).toBe(before)
+  })
+
+  it.each([[0, 80], [0, Number.NaN], [1, 0], [2, 40]])('station %i set to %s is a change', async (index, weight) => {
+    await fleetRepository.create(aircraft({ loadPoints }))
+    const before = await deviceDigest()
+    await prepare((store) => store.updateStationWeight(index, weight))
+    expect(await deviceDigest()).not.toBe(before)
+  })
+
+  it('announces dropped loads only for loads that were entered', async () => {
+    await fleetRepository.create(aircraft())
+    const bare = await save()
+    await fleetRepository.update(aircraft({ loadPoints }))
+    const dropped = async () => (await planRestore(await parseDataFile(bare), { [`aircraft:${ID}`]: 'file' })).items[0]!.loadsDropped
+    const store = await prepare()
+    expect(await dropped()).toBeUndefined()
+    store.updateStationWeight(0, 80)
+    await nextTick()
+    useSessionPersistenceStore().flushPendingSave()
+    await vi.waitFor(async () => expect(await dropped()).toBe(true))
+  })
+})
+
+describe('the preview names what the restore drops', () => {
+  const stations = [{ ...aircraft().loadPoints[0]!, name: 'Other seat' }]
+
+  it('a return flight that no longer fits a kept aircraft, and loads of a replaced one', async () => {
+    await deviceA()
+    const file = await save()
+    await fleetRepository.update(aircraft({ loadPoints: stations }))
+    localStorage.removeItem(RUNWAY)
+    localStorage.removeItem(SLOT)
+    const incoming = await parseDataFile(file)
+    const item = async (choices: Choices, kind: string) => (await planRestore(incoming, choices)).items.find((entry) => entry.kind === kind)!
+    expect((await item({ 'flight:current': 'file' }, 'flight')).returnDropped).toBe(true)
+    expect((await item({}, 'flight')).returnDropped).toBeUndefined()
+    // The file's aircraft fits the return flight again.
+    expect((await item({ 'flight:current': 'file', [`aircraft:${ID}`]: 'file' }, 'flight')).returnDropped).toBeUndefined()
+
+    localStorage.removeItem(DRAFT)
+    localStorage.setItem(SESSION, JSON.stringify(session(90)))
+    // Without the file's preparation for this aircraft, replacing it removes the loads here.
+    const bare = await parseDataFile(await altered(file, (body) => { body.sessions = []; body.drafts = [] }))
+    const replaced = await planRestore(bare, { [`aircraft:${ID}`]: 'file' })
+    expect(replaced.items.find((entry) => entry.kind === 'aircraft')!.loadsDropped).toBe(true)
+    expect((await planRestore(bare)).items.find((entry) => entry.kind === 'aircraft')!.loadsDropped).toBeUndefined()
+  })
+
+  it('the parts the file lists as left out', async () => {
+    await deviceA()
+    const file = await altered(await save(), (body) => { body.omissions = ['Unreadable aircraft profile'] })
+    expect((await parseDataFile(file)).omissions).toEqual(['Unreadable aircraft profile'])
   })
 })

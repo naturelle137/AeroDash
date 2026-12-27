@@ -287,6 +287,10 @@ export const INFO_TERMS = {
     en: { label: 'Reserve fuel', explanation: 'Fuel the pilot keeps in reserve; no regulatory minimum is supplied.' },
     de: { label: 'Reservekraftstoff', explanation: 'Kraftstoff, den der Pilot als Reserve vorsieht; ein vorgeschriebenes Minimum wird nicht vorgegeben.' },
   },
+  taxiFuel: {
+    en: { label: 'Taxi fuel', explanation: 'Fuel for start, taxi and run-up. It counts in the fuel need and is gone at takeoff, so takeoff and landing mass are lower by it. Empty counts as none.' },
+    de: { label: 'Rollkraftstoff', explanation: 'Kraftstoff für Anlassen, Rollen und Abbremsprobe. Er zählt zum Kraftstoffbedarf und fehlt beim Abflug, daher sind Abflug- und Landemasse um ihn kleiner. Leer zählt als keiner.' },
+  },
   extraFuel: {
     en: { label: 'Extra fuel', explanation: 'Optional fuel or flight time for climb, detour or holding. It counts on top of trip, reserve and alternate and stays on board in the landing mass.' },
     de: { label: 'Extra-Kraftstoff', explanation: 'Optionaler Kraftstoff oder Flugzeit für Steigflug, Umweg oder Warteschleife. Er zählt zusätzlich zu Strecke, Reserve und Ausweichflugplatz und bleibt in der Landemasse an Bord.' },

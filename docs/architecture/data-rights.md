@@ -122,6 +122,11 @@ nothing: previous values are journalled first, the journal is removed last, and
 a journal found at start is rolled back before anything reads stored data.
 Verifying an aircraft moves its stored preparations to the new snapshot id.
 
+`stores/last-copy.ts` keeps the time of the last saved file and a digest of the
+aircraft, aerodromes and preparations it held (`aerodash.last-copy.v1`); the
+status line compares it with the device. `aerodash.storage-asked` records that
+persistent storage was requested. Both are erased by _Delete All Data_.
+
 ## 5. Interaction
 
 - Erasure is pilot-initiated from the `/privacy` view; saving and restoring also

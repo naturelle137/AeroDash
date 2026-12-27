@@ -22,7 +22,7 @@
 
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
-import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { stationPayload, useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import {
   CURRENT_SESSION_PAYLOAD_VERSION,
   type SessionPayload,
@@ -117,14 +117,7 @@ export const useSessionPersistenceStore = defineStore('sessionPersistence', () =
       version: CURRENT_SESSION_PAYLOAD_VERSION,
       aircraftId: mbStore.aircraft.id,
       activeCategory: mbStore.activeCategory,
-      stations: mbStore.stations.map((s) => ({
-        index: s.index,
-        weight: s.weight,
-        touched: s.touched,
-        verified: s.verified,
-        ...(s.imported ? { imported: true } : {}),
-        ...(s.estimated ? { estimated: true } : {}),
-      })),
+      stations: mbStore.stations.map(stationPayload),
       savedAt: new Date().toISOString(),
     }
   }

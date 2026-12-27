@@ -227,3 +227,23 @@ While a tank load is below its unusable fuel quantity, the system shall retain t
 When a station load exceeds its operational limit, the system shall emit a WARNING (`WARN-MB-005`) identifying the station.
 
 **Status:** Implemented. Tests: `frontend/src/modules/mass-balance/stores/__tests__/mass-balance.store.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/fuel-plausibility.int.spec.ts` (runs under `pnpm test:integration`).
+
+### REQ-MB-038: Fuel above tank capacity
+
+While a tank load is above its operational limit, the system shall retain the entered quantity, show it against the limit as a failing value naming the tank, and withhold the fuel and trip arrival values that need a load within limits.
+
+**Status:** Implemented. Tests: `frontend/src/modules/mass-balance/components/__tests__/MassStationInput.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/incomplete-loading-reload.feature`.
+
+### REQ-MB-039: Mass before taxi
+
+If the loaded mass before taxi exceeds the profile's maximum ramp mass, or MTOM when the profile states no ramp mass, then the system shall show it as a failing Load value and emit a CRITICAL notification (`CRIT-MB-005`).
+
+While no takeoff mass can be computed, if the loaded mass exceeds MTOM but not the maximum ramp mass, then the system shall show it as a failing Load value against MTOM and emit `CRIT-MB-005`.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/taxi-fuel.spec.ts`, `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.
+
+### REQ-MB-040: Maximum ramp mass entry
+
+The system shall accept an optional maximum ramp mass per certification category and require its source with it.
+
+**Status:** Implemented in the aircraft editor and exchange files. Tests: `frontend/src/modules/mass-balance/stores/__tests__/taxi-fuel.store.spec.ts`.

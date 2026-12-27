@@ -76,14 +76,17 @@ const coarseStepValue = computed(() => {
 
 const presetList = computed(() => props.presets ?? [])
 
-/** Finite upper bound for the field — the operational limit when a slider is shown. */
-const fieldMax = computed(() =>
-  showSlider.value && props.maxCapacity != null ? props.maxCapacity : undefined,
+/** A typed quantity above the tank capacity is kept, so it shows as a failing value and survives a reload. */
+const overCapacity = computed(
+  () => showSlider.value && props.maxCapacity != null && props.station.weight > props.maxCapacity,
 )
 
 function clamp(value: number): number {
   if (!Number.isFinite(value)) return minWeight.value
-  const ceiling = showSlider.value && props.maxCapacity != null ? props.maxCapacity : Infinity
+  // Steps never go past the capacity; from a typed quantity above it they never jump back down to it.
+  const ceiling = showSlider.value && props.maxCapacity != null
+    ? Math.max(props.maxCapacity, hasFiniteWeight.value ? props.station.weight : 0)
+    : Infinity
   return Math.min(ceiling, Math.max(minWeight.value, value))
 }
 
@@ -121,9 +124,6 @@ function onReject(detail: DecimalRejection): void {
     rejectionHint.value = localizeCoreText(detail.message ?? null) ?? t('mbp.station.rejectAmbiguous')
   } else if (detail.reason === 'min') {
     rejectionHint.value = t('ui.decimal.min', { min: `${num(minWeight.value)}${unitSuffix.value}` })
-  } else if (detail.reason === 'max') {
-    rejectionHint.value =
-      fieldMax.value != null ? t('ui.decimal.max', { max: `${num(fieldMax.value)}${unitSuffix.value}` }) : t('mbp.station.rejectTooHigh')
   } else {
     rejectionHint.value = t('mbp.station.rejectInvalid')
   }
@@ -191,7 +191,7 @@ function applyPassengerProfile(event: Event): void {
     :class="{
       'mass-station-input--disabled': disabled,
       'mass-station-input--error': station.hasError,
-      'mass-station-input--rejected': isRejected,
+      'mass-station-input--rejected': isRejected || overCapacity,
     }"
   >
     <div class="mass-station-input__header">
@@ -260,9 +260,8 @@ function applyPassengerProfile(event: Event): void {
           thousands-ambiguous
           :ambiguity-label="station.name"
           :min="0"
-          :max="fieldMax"
           :disabled="disabled"
-          :aria-invalid="station.hasError || isRejected || undefined"
+          :aria-invalid="station.hasError || isRejected || overCapacity || undefined"
           @update:model-value="onFieldInput"
           @reject="onReject"
         />
@@ -298,6 +297,9 @@ function applyPassengerProfile(event: Event): void {
       aria-live="assertive"
     >
       {{ rejectionHint }}
+    </p>
+    <p v-else-if="overCapacity" class="mass-station-input__reject-hint" role="alert">
+      {{ t('ui.decimal.max', { max: `${num(maxCapacity!)}${unitSuffix}` }) }}
     </p>
 
     <!-- one-tap preset chips (e.g. standard passenger weights). -->

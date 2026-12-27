@@ -13,13 +13,13 @@ Feature: Read-only METAR retrieval
       | 1440  | 1000   |
       | 390   | 844    |
 
-  Scenario Outline: Prefer the forecast wind and label observation fallbacks in Flight Prep
+  Scenario Outline: Take the forecast wind for the planned time in Flight Prep
     Given the manual runway viewport is <width> by <height>
     And the fleet holds the synthetic Mass & Balance test aircraft
     And the pilot starts a new flight preparation
     When the pilot selects aircraft "D-EBPN"
     And a synthetic TAF and METAR are retrieved
-    Then the forecast wind is applied and the observation values are labelled as METAR at "<width>"
+    Then the forecast wind is applied and the observation values are marked as observed now at "<width>"
 
     Examples:
       | width | height |
