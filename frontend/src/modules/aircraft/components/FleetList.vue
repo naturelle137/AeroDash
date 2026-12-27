@@ -289,6 +289,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { formatWhen } from '@/shared/i18n/date-text'
 import { loadRestoredSignoffs } from '../services/restored-signoff'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import {
@@ -339,10 +340,10 @@ function provenanceLine(profile: AircraftProfile): string | null {
     return t('fleet.list.prov.sourceChanged')
   }
   if (f.state === 'expired-aged' && f.provenance) {
-    return t('fleet.list.prov.aged', { date: f.provenance.verifiedOn, by: f.provenance.verifiedBy })
+    return t('fleet.list.prov.aged', { date: formatWhen(f.provenance.verifiedOn), by: f.provenance.verifiedBy })
   }
   if (f.state === 'fresh' && f.provenance) {
-    return t('fleet.list.prov.fresh', { by: f.provenance.verifiedBy, date: f.provenance.verifiedOn, rev: f.provenance.pohRevision })
+    return t('fleet.list.prov.fresh', { by: f.provenance.verifiedBy, date: formatWhen(f.provenance.verifiedOn), rev: f.provenance.pohRevision })
   }
   if (f.state === 'verified-unattributed') {
     return t('fleet.list.prov.unattributed')
@@ -582,6 +583,7 @@ function onDismissUndo(): void {
 
 .profile-item__provenance {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 0.75rem;
   line-height: 1.35;
   color: var(--color-text-secondary, #6b7280);
@@ -602,9 +604,8 @@ function onDismissUndo(): void {
 .profile-item__model {
   color: var(--color-text-secondary, #6b7280);
   font-size: 0.875rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .profile-item__actions {
@@ -740,10 +741,6 @@ function onDismissUndo(): void {
     flex-direction: column;
     align-items: stretch;
     gap: 0.75rem;
-  }
-
-  .profile-item__info {
-    flex-wrap: wrap;
   }
 
   .profile-item__identity {

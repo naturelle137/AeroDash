@@ -3,6 +3,7 @@
  * or store fails raw-text.spec.ts: word it from the catalogue, or list it here with the reason.
  */
 export const RAW_TS_ALLOWED: Readonly<Record<string, { readonly why: string; readonly texts: readonly string[] }>> = {
+  'shared/utils/hand-over-file.ts': { why: 'A media query.', texts: ['(pointer: coarse)'] },
   'modules/aircraft/services/data-rights.service.ts': {
     why: 'Reasons of a wipe report; the screen states only the number of failures.',
     texts: [

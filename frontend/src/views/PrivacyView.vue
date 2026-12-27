@@ -310,7 +310,7 @@ function onCancelWipe(): void {
       <p class="card__meta" data-testid="profile-count">
         {{ t('pg.priv.export.count', { count: fleetLoadFailed ? t('pg.priv.export.unavailable') : n(profileCount) }) }}
       </p>
-      <DataFileActions :key="dataFileKey" :disabled="busy || fleetLoadFailed" @saved="onSaved" />
+      <DataFileActions :key="dataFileKey" status :disabled="busy || fleetLoadFailed" @saved="onSaved" />
       <button type="button" class="btn" data-testid="fleet-backup-btn" :disabled="busy || fleetLoadFailed" @click="onFleetBackup">
         {{ t('pg.priv.export.fleet') }}
       </button>
