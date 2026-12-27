@@ -29,7 +29,7 @@ const USUAL: AircraftProfileUsualFuel = {
 }
 
 // Synthetic software fixture, not operational aircraft data.
-function profile(usualFuel: AircraftProfileUsualFuel | undefined, status: 'draft' | 'verified' = 'draft'): AircraftProfile {
+function profile(usualFuel: AircraftProfileUsualFuel | undefined, status: 'draft' | 'verified' = 'draft', unusableFuel = 0): AircraftProfile {
   return AircraftProfileSchema.parse({
     id: ID, registration: 'D-EUSU', manufacturer: 'Synthetic', model: 'Usual fuel', icaoTypeDesignator: 'ZZZZ', sourceUnit: 'kg-m',
     referenceDatumDescription: 'Synthetic', referenceDatumLocation: 'Station 0', shareCode: null, status,
@@ -37,7 +37,7 @@ function profile(usualFuel: AircraftProfileUsualFuel | undefined, status: 'draft
     loadPoints: [
       { name: 'Pilot', kind: 'occupant', arm: 2.1, operationalLimit: null, defaultQuantity: 0, unit: 'kg', allowableCategories: null, fuelTank: null },
       { name: 'Tank', kind: 'fuel', arm: 3, operationalLimit: 100, defaultQuantity: 0, unit: 'kg', allowableCategories: null,
-        fuelTank: { unusableFuel: 0, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
+        fuelTank: { unusableFuel, permissibleFuelTypes: ['AvGas 100LL'], burnSequences: [] } },
     ],
     certificationCategories: [{ category: 'Normal', mtom: 1000, maxZeroFuelMass: null, graphType: 'arm',
       envelope: [{ mass: 500, armOrMoment: 1 }, { mass: 1000, armOrMoment: 1 }, { mass: 1000, armOrMoment: 3 }, { mass: 500, armOrMoment: 3 }] }],
@@ -118,6 +118,27 @@ describe('usual fuel figures of the aircraft', () => {
     expect(storedFuel()).toMatchObject({ method: 'duration', consumption: '30', reserve: '45', taxi: '4' })
     const app = await start(profile({ ...USUAL, consumption: figure({ value: 33, unit: 'kg' as const }) }))
     expect(app.input('#fe-consumption')).toBe('30')
+  })
+
+  it('does not count the unusable fuel of an untouched or reset tank as an entered load', async () => {
+    const first = await start(profile(USUAL, 'draft', 11))
+    await first.settle()
+    expect(storedFuel()).toBeUndefined()
+    first.store.resetPayload()
+    first.draft.clearDraft()
+    await first.settle()
+    expect(first.store.stations[1]!.weight).toBe(11)
+    expect(storedFuel()).toBeUndefined()
+    const app = await start(profile({ ...USUAL, consumption: figure({ value: 33, unit: 'kg' as const }) }, 'draft', 11))
+    expect(app.input('#fe-consumption')).toBe('33')
+    expect(app.marks()).toBe(4)
+  })
+
+  it('keeps them once fuel above the unusable quantity was entered', async () => {
+    const first = await start(profile(USUAL, 'draft', 11))
+    first.store.updateStationWeight(1, 40)
+    await first.settle()
+    expect(storedFuel()).toMatchObject({ consumption: '30' })
   })
 
   it('keeps an emptied entry empty', async () => {

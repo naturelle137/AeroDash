@@ -3,7 +3,7 @@ import type { FlightPrepDraft } from '@/core/domain/flightprep-draft.schema'
 import type { QnhUnit } from '@/core/logic/pressure-altitude'
 import { plainCopy } from '@/shared/composables/useDemoScratch'
 import { useLoadedUnitPreferences } from '@/modules/performance/stores/unit-preferences.store'
-import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
+import { resetQuantity, useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import type { ElectricPlanning } from '@/modules/fuel-endurance/services/use-electric-planning'
 import type { FuelPlanning } from '@/modules/fuel-endurance/services/use-fuel-planning'
 import type { PerformanceStep } from '@/modules/performance/composables/performance-step'
@@ -92,8 +92,11 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
     return untouched(fields) ? null : { aircraftId: mb.aircraft.id, savedAt: new Date().toISOString(), ...fields }
   }
 
-  /** True when a load differs from the profile's default, so a preparation has begun. */
-  const loadsChanged = () => mb.stations.some((station) => station.weight !== mb.aircraft?.loadPoints[station.index]?.defaultQuantity)
+  /** True when a load differs from what loading or resetting leaves, so a preparation has begun. */
+  const loadsChanged = () => mb.stations.some(({ index, weight }) => {
+    const point = mb.aircraft?.loadPoints[index]
+    return weight !== point?.defaultQuantity && weight !== resetQuantity(point)
+  })
 
   /**
    * Nothing to keep. The aircraft's usual figures alone are no entry of the pilot; once a load or
