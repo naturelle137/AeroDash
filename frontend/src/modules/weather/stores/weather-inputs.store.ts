@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import { convertQnhText } from '@/core/logic/pressure-altitude'
 import { convertWindSpeedText, type OtherWind, type WindReference } from '@/core/logic/wind-components'
+import type { WindInput } from '@/core/logic/weather-inputs'
 import type { MetarValues } from '../metar-values'
 import { forecastWind } from '../taf-forecast'
 import { retrievedStation, TAF_SOURCE } from '../source-patterns'
@@ -29,7 +30,7 @@ function defineWeatherInputsStore(id: string) {
       if (converted !== null) temperature.value = converted
     }
     const units = useLoadedUnitPreferences()
-    const wind = reactive<{ windDirection: string; windSpeed: string; unit: string; gustSpeed: string }>({ windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
+    const wind = reactive<WindInput>({ windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
     /** What the pilot declared the typed wind direction is relative to; retrieved wind is always true (see `effectiveWindReference`). */
     const windReference = ref<WindReference>('not-stated')
     // The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
@@ -70,6 +71,9 @@ function defineWeatherInputsStore(id: string) {
       })
     }, { flush: 'sync' })
 
+    // A reported range belongs to the reported direction: typing a direction removes it.
+    watch(() => wind.windDirection, () => { delete wind.directionRange }, { flush: 'sync' })
+
     // Like the Performance wind panel: a gust belongs to one direction, speed and unit.
     watch(() => [wind.windDirection, wind.windSpeed, wind.unit], () => { wind.gustSpeed = '' }, { flush: 'sync' })
 
@@ -85,8 +89,14 @@ function defineWeatherInputsStore(id: string) {
       if (converted !== null) qnh.qnh = converted
     }
 
+    /** Replaces the whole wind; a range of the former one never stays. */
+    function setWind(next: WindInput): void {
+      delete wind.directionRange
+      Object.assign(wind, next)
+    }
+
     function copyRetrieved(field: WeatherField, values: MetarValues, source: string): void {
-      if (field === 'wind' && values.wind) Object.assign(wind, { windDirection: values.wind.direction, windSpeed: values.wind.speed, unit: values.wind.unit, gustSpeed: values.wind.gust ?? '' })
+      if (field === 'wind' && values.wind) setWind({ windDirection: values.wind.direction, windSpeed: values.wind.speed, unit: values.wind.unit, gustSpeed: values.wind.gust ?? '', ...(values.wind.range ? { directionRange: values.wind.range } : {}) })
       else if (field === 'temperature' && values.temperature !== undefined) { temperatureUnit.value = values.temperatureUnit ?? '°C'; temperature.value = values.temperature }
       else if (field === 'qnh' && values.qnh !== undefined) Object.assign(qnh, { qnh: values.qnh, qnhUnit: 'hPa' })
       else return
@@ -106,12 +116,14 @@ function defineWeatherInputsStore(id: string) {
         former = from
         return true
       }
-      if (foreign(sourceOf('wind') ?? windFieldSource('gustSpeed'))) {
+      // A range is never typed, so it belongs to the station of the wind note even when nothing else of it is left.
+      if (foreign(sourceOf('wind') ?? windFieldSource('gustSpeed') ?? (wind.directionRange ? sources.value.wind?.source ?? null : null))) {
         const retrieved = { direction: !!windFieldSource('windDirection'), speed: !!windFieldSource('windSpeed'), gust: !!windFieldSource('gustSpeed') }
         const typedGust = retrieved.gust ? '' : wind.gustSpeed
         // A retrieved direction was true; one typed afterwards has no declared reference yet.
         if (retrieved.direction) { wind.windDirection = ''; windReference.value = 'not-stated' }
         if (retrieved.speed) wind.windSpeed = ''
+        delete wind.directionRange
         wind.gustSpeed = typedGust
         delete sources.value.wind
         delete verified.value.windDirection
@@ -127,7 +139,7 @@ function defineWeatherInputsStore(id: string) {
       removed.value = null
       temperature.value = ''
       temperatureUnit.value = '°C'
-      Object.assign(wind, { windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
+      setWind({ windDirection: '', windSpeed: '', unit: units.preferences.windSpeed, gustSpeed: '' })
       windReference.value = 'not-stated'
       Object.assign(qnh, { qnh: '', qnhUnit: 'hPa' })
       sources.value = {}
@@ -159,7 +171,7 @@ function defineWeatherInputsStore(id: string) {
     /** METAR, TAF and model wind directions are true; a typed one has the reference the pilot chose. */
     const effectiveWindReference = computed<WindReference>(() => windFieldSource('windDirection') !== null ? 'true' : windReference.value)
 
-    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, otherWinds, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, copyRetrieved, clear, removed, dropForeignValues, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
+    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, otherWinds, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, setWind, copyRetrieved, clear, removed, dropForeignValues, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
   })
 }
 

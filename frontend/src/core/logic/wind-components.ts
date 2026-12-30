@@ -18,6 +18,8 @@ export type WindSpeedUnit = (typeof WIND_SPEED_UNITS)[number]
 
 export type WindComponentField = 'runwayHeading' | 'windDirection' | 'windSpeed' | 'unit' | 'variation'
 export interface WindComponentInput { runwayHeading: string; windDirection: string; windSpeed: string; unit: string; gustSpeed?: string
+  /** Changing direction as reported: `160V250` (clockwise, same reference as the direction) or `VRB`. Absent: one direction. */
+  directionRange?: string
   /** Absent means not stated. */
   runwayReference?: WindReference
   windReference?: WindReference
@@ -57,6 +59,32 @@ export function convertWindSpeedText(text: string, from: string, to: string): st
   if (a === b) return trimmed
   const value = Number(trimmed.replace(',', '.')) * knotsPerUnit(a) / knotsPerUnit(b)
   return String(Number(value.toFixed(2)) + 0)
+}
+
+export const VARIABLE_DIRECTION = 'VRB'
+/** A reported direction range (`160V250`, clockwise from the first to the second) or `VRB`; empty means none. */
+export const DIRECTION_RANGE = /^(?:VRB|(?:[0-2]\d\d|3[0-5]\d|360)V(?:[0-2]\d\d|3[0-5]\d|360))?$/
+
+/** The two bounds of a range in degrees; null for none or `VRB`. */
+export function directionBounds(range: string | undefined): { from: number; to: number } | null {
+  const match = DIRECTION_RANGE.test(range ?? '') ? /^(\d{3})V(\d{3})$/.exec(range ?? '') : null
+  return match ? { from: Number(match[1]), to: Number(match[2]) } : null
+}
+
+/** An arc of wind angles relative to the runway heading in degrees, clockwise from `low` to `high`. */
+type Arc = { low: number; high: number }
+/** The angles at which a component can be extreme on an arc: both ends and every quarter turn inside. */
+function extremeAngles({ low, high }: Arc): number[] {
+  const angles = [low, high]
+  for (let angle = Math.ceil(low / 90) * 90; angle <= high; angle += 90) angles.push(angle)
+  return angles.map((angle) => angle * Math.PI / 180)
+}
+/** The reported range as an arc relative to the heading, shifted like the direction into the runway's reference. */
+function rangeArc(input: WindComponentInput, heading: number): Arc | null {
+  const bounds = directionBounds(input.directionRange)
+  if (!bounds) return null
+  const low = reconcileReferences(input, bounds.from).direction! - heading
+  return { low, high: low + (bounds.to - bounds.from + 360) % 360 }
 }
 
 const NUMBER = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/
@@ -119,7 +147,7 @@ export function windEntryErrors(entry: { windDirection: string; windSpeed: strin
 function otherInput(input: WindComponentInput, other: OtherWind, speed: string): WindComponentInput {
   const factor = knotsPerUnit(other.unit) / knotsPerUnit(input.unit as WindSpeedUnit)
   const convert = (text: string) => text ? String(Number(text) * factor) : ''
-  return { ...input, windDirection: other.windDirection, windSpeed: convert(speed), gustSpeed: convert(other.gustSpeed), unit: input.unit, windReference: 'true', otherWinds: undefined }
+  return { ...input, windDirection: other.windDirection, windSpeed: convert(speed), gustSpeed: convert(other.gustSpeed), unit: input.unit, windReference: 'true', otherWinds: undefined, directionRange: undefined }
 }
 
 /** The gust as a wind of its own: every applicable wind then counts with its gust. */
@@ -188,8 +216,10 @@ function singleWindComponents(input: WindComponentInput): WindComponentResult {
 
   // Calm wind has no meaningful direction, so it may be left blank.
   const calm = speed === 0
-  const wind = direction || !calm ? (direction ? bearing(direction, 'Wind direction') : { error: 'Enter the wind direction.' }) : {}
+  const variable = input.directionRange === VARIABLE_DIRECTION
+  const wind = direction ? bearing(direction, 'Wind direction') : calm || variable ? {} : { error: 'Enter the wind direction.' }
   if (wind.error) errors.windDirection = wind.error
+  else if (!DIRECTION_RANGE.test(input.directionRange ?? '')) errors.windDirection = 'Wind direction must be from 1 to 360 degrees.'
 
   const needsVariation = (input.runwayReference ?? 'not-stated') !== 'not-stated' && (input.windReference ?? 'not-stated') !== 'not-stated' && input.runwayReference !== input.windReference
   if (needsVariation && input.variation?.trim()) {
@@ -201,6 +231,17 @@ function singleWindComponents(input: WindComponentInput): WindComponentResult {
   if (calm) return { status: 'valid', unit, headwind: 0, crosswind: 0, exact: { headwind: 0, crosswind: 0 }, reference: reconciled.reference }
   const angle = ((reconciled.direction! - runway.value) * Math.PI) / 180
   const exact = { headwind: speed * Math.cos(angle), crosswind: speed * Math.sin(angle) }
+  if (variable) Object.assign(exact, { headwind: -speed, crosswind: speed })
+  else {
+    const arc = rangeArc(input, runway.value)
+    // The reported mean direction counts too, should it lie outside the range.
+    for (const at of arc ? extremeAngles(arc) : []) {
+      const crosswind = speed * Math.sin(at)
+      exact.headwind = Math.min(exact.headwind, speed * Math.cos(at))
+      // Equal magnitudes from both sides keep the earlier one.
+      if (Math.abs(crosswind) > Math.abs(exact.crosswind) + NOISE) exact.crosswind = crosswind
+    }
+  }
   return { status: 'valid', unit, headwind: floorTenth(exact.headwind), crosswind: ceilTenth(exact.crosswind), exact, reference: reconciled.reference }
 }
 
@@ -218,7 +259,7 @@ export function windComponentsInUnit(result: Extract<WindComponentResult, { stat
 export type CorrectionWind =
   | { status: 'unavailable' }
   | { status: 'missing-variation' }
-  | { status: 'valid'; headwind: number; crosswind: number; bounded: boolean; bound: number; converted?: { from: 'true' | 'magnetic'; to: 'true' | 'magnetic'; variation: number; direction: VariationDirection } }
+  | { status: 'valid'; headwind: number; crosswind: number; bounded: boolean; bound: number; /** The direction range or `VRB` the components cover. */ range?: string; converted?: { from: 'true' | 'magnetic'; to: 'true' | 'magnetic'; variation: number; direction: VariationDirection } }
 
 export function correctionWindComponents(input: WindComponentInput): CorrectionWind {
   let worst = singleCorrectionWind(input)
@@ -243,9 +284,13 @@ function singleCorrectionWind(input: WindComponentInput): CorrectionWind {
   if (Object.keys(entries).length) return { status: 'unavailable' }
   const speed = parse(input.windSpeed)!
   const gust = input.gustSpeed?.trim() ? parse(input.gustSpeed)! : speed
-  if (gust > 0 && !input.windDirection.trim()) return { status: 'unavailable' }
+  const variable = input.directionRange === VARIABLE_DIRECTION
+  if (gust > 0 && !input.windDirection.trim() && !variable) return { status: 'unavailable' }
+  const range = input.directionRange ? { range: input.directionRange } : {}
   const factor = knotsPerUnit(mean.unit)
   if (gust === 0) return { status: 'valid', headwind: 0, crosswind: 0, bounded: false, bound: 0 }
+  // Every direction counts, so no reference or variation is needed.
+  if (variable) return { status: 'valid', headwind: floorTenth(-gust * factor), crosswind: ceilTenth(gust * factor), bounded: false, bound: 0, ...range }
   const runway = input.runwayReference ?? 'not-stated'
   const wind = input.windReference ?? 'not-stated'
   const known = runway !== 'not-stated' && wind !== 'not-stated'
@@ -264,15 +309,16 @@ function singleCorrectionWind(input: WindComponentInput): CorrectionWind {
       converted = reconciled.reference
     } else bound = variation
   }
-  const center = direction - parse(input.runwayHeading)!
-  const low = center - bound
-  const high = center + bound
-  const angles = [low, high]
-  for (let angle = Math.ceil(low / 90) * 90; angle <= high; angle += 90) angles.push(angle)
-  const radians = angles.map(angle => angle * Math.PI / 180)
+  const heading = parse(input.runwayHeading)!
+  const center = direction - heading
+  const bounds = directionBounds(input.directionRange)
+  const low = bounds ? bounds.from + (direction - parse(input.windDirection)!) - heading : center
+  const arcs: Arc[] = [{ low: center - bound, high: center + bound }]
+  if (bounds) arcs.push({ low: low - bound, high: low + (bounds.to - bounds.from + 360) % 360 + bound })
+  const radians = arcs.flatMap(extremeAngles)
   const head = Math.min(...radians.map(angle => { const c = Math.cos(angle); return (c < 0 ? gust : speed) * c }))
   const cross = Math.max(...radians.map(angle => gust * Math.abs(Math.sin(angle))))
-  return { status: 'valid', headwind: floorTenth(head * factor), crosswind: ceilTenth(cross * factor), bounded: bound > 0, bound, ...(converted ? { converted: { from: converted.from, to: converted.to, variation: converted.variation, direction: converted.direction } } : {}) }
+  return { status: 'valid', headwind: floorTenth(head * factor), crosswind: ceilTenth(cross * factor), bounded: bound > 0, bound, ...range, ...(converted ? { converted: { from: converted.from, to: converted.to, variation: converted.variation, direction: converted.direction } } : {}) }
 }
 
 /** Reference and variation fields of a wind input, taken from the values stored with the saved runway. */

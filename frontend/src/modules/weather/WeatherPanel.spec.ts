@@ -98,16 +98,16 @@ describe('WeatherPanel', () => {
     vi.useRealTimers()
   })
 
-  it('does not offer variable-direction wind while keeping other values available', async () => {
+  it('does not offer a wind whose direction range cannot be read, keeping other values available', async () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-11-21T17:00:00Z'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'EDDF 211620Z 18010KT 140V220 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ metar: { raw: 'EDDF 211620Z 18010KT 140V420 12/08 Q1013', station: 'EDDF', reportTime: '2026-11-21T16:20:00Z', reportTimeKnown: true } }))).body }))
     const view = mount(WeatherPanel)
     await view.get('#weather-icao').setValue('EDDF')
     await view.get('form').trigger('submit')
     await flushPromises()
-    expect(view.text()).toContain('18010KT 140V220')
+    expect(view.text()).toContain('18010KT 140V420')
     expect(view.get('[data-testid=weather-proposal] strong').text()).toBe('12 °C · QNH 1013 hPa ·')
-    expect(view.text()).toContain('In this report but not taken over: wind (18010KT 140V220).')
+    expect(view.text()).toContain('In this report but not taken over: wind (18010KT 140V420).')
     expect(useWeatherInputsStore().currentMetarWind).toBeNull()
     expect(view.emitted('apply')).toBeUndefined()
     view.unmount()
@@ -650,10 +650,10 @@ describe('WeatherPanel one-tap retrieval', () => {
   })
 
   it.each([
-    ['en', 'VRB02KT', 'In this report but not taken over: wind (VRB02KT). Enter by hand; nothing is changed.'],
-    ['en', '21004KT 160V250', 'In this report but not taken over: wind (21004KT 160V250). Enter by hand; nothing is changed.'],
-    ['de', 'VRB02KT', 'Im Bericht, aber nicht übernommen: Wind (VRB02KT). Von Hand eintragen; nichts wird geändert.'],
-    ['de', '17005KT 130V230', 'Im Bericht, aber nicht übernommen: Wind (17005KT 130V230). Von Hand eintragen; nichts wird geändert.'],
+    ['en', 'VRB00KT', 'In this report but not taken over: wind (VRB00KT). Enter by hand; nothing is changed.'],
+    ['en', '21004KT 160V400', 'In this report but not taken over: wind (21004KT 160V400). Enter by hand; nothing is changed.'],
+    ['de', 'VRB00KT', 'Im Bericht, aber nicht übernommen: Wind (VRB00KT). Von Hand eintragen; nichts wird geändert.'],
+    ['de', '17005KT 130V430', 'Im Bericht, aber nicht übernommen: Wind (17005KT 130V430). Von Hand eintragen; nichts wird geändert.'],
   ] as const)('shows the wind group it does not take over instead of calling it absent (%s, %s)', async (lang, wind, text) => {
     useLocale().setLocale(lang)
     const { view } = await fetched(`EDDF 211620Z ${wind} 12/08 Q1013`)
