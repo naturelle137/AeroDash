@@ -1,4 +1,5 @@
 import type { CorrectionWind } from '@/core/logic/wind-components'
+import { rangeText } from '@/modules/weather/range-text'
 import { parseLookupNumber } from './poh-inspection'
 import { formatNumber, translate } from '@/shared/i18n/translate'
 
@@ -25,6 +26,7 @@ export function describeAssumedConditions(input: AssumedConditionsInput): string
       ...(input.override ? [translate('perf.assumed.pilotEntered')] : []),
     ]
     const wind = input.override ? null : input.wind
+    if (wind?.status === 'valid' && wind.range) notes.push(rangeText(wind.range))
     if (wind?.status === 'valid' && wind.converted) {
       const { from, to, variation, direction } = wind.converted
       notes.push(translate('perf.assumed.converted', { from, to, variation: formatNumber(variation, { maximumFractionDigits: 20 }), direction }))

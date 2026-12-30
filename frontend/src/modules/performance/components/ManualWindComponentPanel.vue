@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { rangeText } from '@/modules/weather/range-text'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import InputHelp from './InputHelp.vue'
 import WeatherLink from './WeatherLink.vue'
@@ -40,7 +41,7 @@ const wind = computed(() => {
   const entered = resolveWind({ ...input.value, gustSpeed: input.value.gustSpeed ?? '' }, weather.wind)
   const metar = weather.currentMetarWind
   if (entered.source !== 'none' || !metar || runwayHeading.value?.icao !== metar.station) return entered
-  return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed?.trim() ? input.value.gustSpeed : metar.wind.gust ?? '' }, source: 'metar' as const }
+  return { value: { windDirection: metar.wind.direction, windSpeed: metar.wind.speed, unit: metar.wind.unit, gustSpeed: input.value.gustSpeed?.trim() ? input.value.gustSpeed : metar.wind.gust ?? '', directionRange: metar.wind.range }, source: 'metar' as const }
 })
 // Retrieved METAR, TAF and model wind is true; a manual wind has only the reference the pilot declares.
 const retrieved = computed(() => wind.value.source === 'metar' || (wind.value.source === 'weather' && weather.windFieldSource('windDirection') !== null))
@@ -123,7 +124,8 @@ const overridden = computed(() => [input.value.windDirection, input.value.windSp
 const usedWind = computed(() => {
   const { windDirection, windSpeed, unit, gustSpeed } = effective.value
   if (!windDirection.trim() && !windSpeed.trim()) return t('perf.common.notEntered')
-  const direction = windDirection.trim() ? t('perf.wind.from', { value: windDirection.trim() }) : t('perf.wind.directionNotEntered')
+  const range = rangeText(effective.value.directionRange)
+  const direction = windDirection.trim() ? `${t('perf.wind.from', { value: windDirection.trim() })}${range ? ` (${range})` : ''}` : range || t('perf.wind.directionNotEntered')
   const speed = windSpeed.trim() ? `${windSpeed.trim()} ${unit}` : t('perf.wind.speedNotEntered')
   return `${direction}, ${speed}${gustSpeed?.trim() ? t('perf.wind.gustPart', { value: gustSpeed.trim(), unit }) : ''}`
 })
@@ -233,6 +235,7 @@ const abs = (value: number) => localiseDecimal(Math.abs(value).toFixed(1))
       </template>
       <template v-else-if="result.status === 'valid'">
         <p v-if="effective.otherWinds?.length">{{ t('wx.panel.leastFavourable') }}</p>
+        <p v-if="effective.directionRange">{{ t('wx.range.note', { range: rangeText(effective.directionRange) }) }}</p>
         <p v-if="Number(effective.windSpeed.replace(',', '.')) === 0">{{ t('perf.wind.calm', { unit: result.unit }) }}</p>
         <InfoPopover v-if="shown && !folded" term="windComponentResult" />
         <dl v-if="shown">
