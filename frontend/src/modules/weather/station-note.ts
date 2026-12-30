@@ -13,7 +13,8 @@ export function stationNote(store: WeatherInputsStore, aerodrome: { aerodrome: s
   for (const field of ['wind', 'temperature', 'qnh'] as const) {
     // A typed direction and speed can leave only the retrieved gust behind.
     const source = store.sourceOf(field) ?? (field === 'wind' ? store.windFieldSource('gustSpeed') : null)
-    const station = source === null ? null : retrievedStation(source)
+    // A model forecast is taken for a place, often the aerodrome's own name: no weather station stands behind it.
+    const station = source === null || source.startsWith('Open-Meteo ') ? null : retrievedStation(source)
     if (station === null || station === aerodrome.icao) continue
     byStation.set(station, [...(byStation.get(station) ?? []), field])
   }

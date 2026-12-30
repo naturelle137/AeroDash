@@ -11,10 +11,13 @@ for (const lang of ['en', 'de'] as const) {
     await page.route('https://wxdecoder.com/api/wx/*', (route) => {
       const station = route.request().url().split('/').pop()!
       requested.push(station)
+      const headers = { 'access-control-allow-origin': '*' }
+      // As the service answers for a station it has no weather for.
+      if (station !== 'ZZZM') return route.fulfill({ status: 404, json: { error: `${station}: no weather` }, headers })
       const now = new Date()
       now.setUTCSeconds(0, 0)
       const stamp = now.toISOString().slice(8, 16).replace(/[T:]/g, '')
-      return route.fulfill({ json: { metar: { raw: `${station} ${stamp}Z 27008KT CAVOK 12/08 Q0998`, station, reportTime: now.toISOString(), reportTimeKnown: true }, taf: null }, headers: { 'access-control-allow-origin': '*' } })
+      return route.fulfill({ json: { metar: { raw: `${station} ${stamp}Z 27008KT CAVOK 12/08 Q0998`, station, reportTime: now.toISOString(), reportTimeKnown: true }, taf: null }, headers })
     })
     await page.goto('/fleet')
     await page.getByTestId('disclaimer-gate-accept').click()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatWhen } from '@/shared/i18n/date-text'
-import { fetchWeatherJson } from '@/shared/utils/bounded-fetch'
+import { fetchStationReports } from './station-reports'
 import { useConnectivityStore } from '@/modules/connectivity/connectivity.store'
 
 const { online } = useConnectivityStore()
@@ -322,7 +322,7 @@ async function check(): Promise<void> {
   loading.value = true
   message.value = msg('wx.panel.loading')
   try {
-    const data = await fetchWeatherJson(`https://wxdecoder.com/api/wx/${station}`, { credentials: 'omit' })
+    const data = await fetchStationReports(station)
     if (currentRequest !== request || !navigator.onLine) return
     if (!data || typeof data !== 'object' || !('metar' in data)) throw new Error('malformed')
     // One response carries both reports: the forecast for the planned time needs no second tap.

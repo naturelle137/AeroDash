@@ -31,8 +31,9 @@ beforeEach(() => {
   requests = []
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     requests.push(url.split('/').pop()!)
-    const body = url.endsWith('/ZZZM') ? { metar: METAR, taf: null } : { metar: null, taf: null }
-    return { ok: true, body: new Response(JSON.stringify(body)).body }
+    // The service answers 404 for a station it has no weather for.
+    if (!url.endsWith('/ZZZM')) return { ok: false, status: 404 }
+    return { ok: true, body: new Response(JSON.stringify({ metar: METAR, taf: null })).body }
   }))
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); useLocale().setLocale('en') })
@@ -124,6 +125,40 @@ describe('an aerodrome without its own report', () => {
     expect(view.find('[data-testid=weather-station-note]').exists()).toBe(false)
     expect(view.find('[data-testid=weather-station-source]').exists()).toBe(false)
     expect(loadRecentAirports()![0]!.runway.weatherStation).toBeUndefined()
+    view.unmount()
+  })
+
+  it('says for a stored station without report where to change it', async () => {
+    const view = await setup('')
+    await tap(view, '.weather-all')
+    await view.get('#weather-picked-station').setValue('ZZZN')
+    await tap(view, ask)
+    expect(requests).toEqual(['ZZZN'])
+    expect(view.text()).toContain('No METAR available for this station.')
+    expect(view.text()).toContain('The weather station can be changed or removed in the aerodrome library.')
+    expect(view.find(ask).exists()).toBe(false)
+    view.unmount()
+  })
+
+  it.each([
+    ['a server error', async () => ({ ok: false, status: 503 })],
+    ['a network failure', async () => { throw new TypeError('offline') }],
+  ])('does not ask for a station after %s', async (_name, answer) => {
+    vi.stubGlobal('fetch', vi.fn(answer))
+    const view = await setup('ZZZA')
+    await tap(view, '.weather-all')
+    expect(view.text()).toContain('METAR retrieval failed or is unavailable.')
+    expect(view.find(ask).exists()).toBe(false)
+    view.unmount()
+  })
+
+  it('names no weather station for a model forecast of the aerodrome\'s own place', async () => {
+    const view = await setup('')
+    useWeatherInputsStore().copyRetrieved('temperature', { temperature: '12' }, 'Open-Meteo model forecast for Testwiese (requested 48.0, 8.0; model grid 48.0, 8.0), valid 2026-11-21T18:00:00Z, retrieved 2026-11-21T17:00:00Z; model issue time unavailable')
+    await flushPromises()
+    expect(useWeatherInputsStore().temperature).toBe('12')
+    expect(view.find('[data-testid=weather-station-source]').exists()).toBe(false)
+    expect(JSON.stringify(source(view).decision)).not.toContain('weather station TESTWIESE')
     view.unmount()
   })
 

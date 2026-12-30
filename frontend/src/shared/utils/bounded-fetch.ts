@@ -5,7 +5,7 @@
  */
 
 export class BoundedFetchError extends Error {
-  constructor(readonly reason: 'timeout' | 'oversize' | 'http' | 'network') {
+  constructor(readonly reason: 'timeout' | 'oversize' | 'http' | 'network', readonly status?: number) {
     super(reason)
     this.name = 'BoundedFetchError'
   }
@@ -45,7 +45,7 @@ export async function boundedFetchText(
     } catch {
       throw new BoundedFetchError('network')
     }
-    if (!response.ok) throw new BoundedFetchError('http')
+    if (!response.ok) throw new BoundedFetchError('http', response.status)
     // Content-Length is `1*DIGIT` (RFC 9110); anything else is untrusted.
     const header = response.headers?.get?.('content-length') ?? null
     if (header !== null) {
