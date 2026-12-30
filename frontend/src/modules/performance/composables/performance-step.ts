@@ -16,6 +16,7 @@ import { plainCopy, useDemoScratch } from '@/shared/composables/useDemoScratch'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { localDecimal } from '@/modules/weather/weather-text'
 import { resolveScalar, resolveWind } from '@/core/logic/weather-inputs'
+import type { LegWind } from '@/core/logic/wind-limits'
 import { correctionWindComponents, runwayWindReferences, type WindComponentInput } from '@/core/logic/wind-components'
 import { usePressureAltitudeInput } from './pressure-altitude-input'
 import { useRangeConfirmation } from './range-confirmation'
@@ -147,7 +148,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (!record) return null
     const store = flightPlan.weatherOf('destination')
     return resolveDestinationLeg(record, {
-      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds,
+      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds, gustRetrieved: !!store.windFieldSource('gustSpeed'),
     })
   })
   /** The planned alternate with its own saved runway, QNH, temperature and wind; null without one. */
@@ -157,8 +158,19 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (!record) return null
     const store = flightPlan.weatherOf('alternate')
     return resolveDestinationLeg(record, {
-      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds,
+      qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds, gustRetrieved: !!store.windFieldSource('gustSpeed'),
     }, 'alternate')
+  })
+  /** Destination and alternate winds for the aircraft's wind limits; a local flight lands where the departure wind applies. */
+  const windLimitLegs = computed<LegWind[]>(() => {
+    if (!flightPlan || runway.storageError) return []
+    const legs: LegWind[] = []
+    const add = (role: LegWind['role'], leg: DestinationLeg | null, ref: { aerodrome: string; designator: string } | null) => legs.push({
+      role, place: leg?.place ?? (ref ? `${ref.aerodrome} ${ref.designator}` : ''), input: leg?.windInput ?? null, gustSource: leg?.gustSource ?? 'pilot',
+    })
+    if (!flightPlan.local) add('destination', destinationLeg.value, flightPlan.destinationRef)
+    if (flightPlan.alternateRef) add('alternate', alternateLeg.value, flightPlan.alternateRef)
+    return legs
   })
   /** Set when the flight is not local but no destination is chosen: landing must not silently use the departure. */
   const destinationUnset = computed(() => !!flightPlan && !flightPlan.local && !destinationLeg.value)
@@ -453,7 +465,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   const otherLegs = (role: 'destination' | 'alternate') => {
     if (!flightPlan || runway.storageError) return []
     const store = flightPlan.weatherOf(role)
-    const weatherOfLeg = { qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds }
+    const weatherOfLeg = { qnh: store.qnh, temperature: store.temperature, temperatureUnit: store.temperatureUnit, wind: store.wind, windReference: store.effectiveWindReference, otherWinds: store.otherWinds, gustRetrieved: !!store.windFieldSource('gustSpeed') }
     return (role === 'destination' ? flightPlan.destinationOthers : flightPlan.alternateOthers).map(record => resolveDestinationLeg(record, weatherOfLeg, role))
   }
   /** The destination's other runway directions; the selected one is the Performance step's own landing. */
@@ -637,6 +649,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, otherDepartureTakeoffs, takeoffTyped, clearDirectionEntries, destinationLeg, destinationUnset, alternateLeg, alternateLanding, otherDestinationLegs, otherAlternateLegs, otherDestinationLandings, otherAlternateLandings, takeoffHeadwindKt, landingHeadwindKt, conditionsOpen, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveHeadwind, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
+  return { aircraftId, otherDepartureTakeoffs, takeoffTyped, clearDirectionEntries, destinationLeg, destinationUnset, windLimitLegs, alternateLeg, alternateLanding, otherDestinationLegs, otherAlternateLegs, otherDestinationLandings, otherAlternateLandings, takeoffHeadwindKt, landingHeadwindKt, conditionsOpen, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveHeadwind, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>

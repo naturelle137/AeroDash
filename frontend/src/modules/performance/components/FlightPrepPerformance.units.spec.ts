@@ -13,7 +13,7 @@ function mountWith(takeoffKg: number, landingKg: number, profile: unknown = null
         takeoff: { status: 'ready', massKg: takeoffKg, origin: 'M&B' },
         landing: { status: 'ready', massKg: landingKg, origin: 'M&B' }, ...masses } as never,
     },
-    global: { stubs: { PerformanceStepPanel: PanelStub, UnitPreferencesFieldset: true, ManualRunwayPanel: true, ManualWindComponentPanel: true, CorrectionSourcePanel: true, AnnotationPanel: true, InfoPopover: true, RouterLink: true } },
+    global: { stubs: { PerformanceStepPanel: PanelStub, UnitPreferencesFieldset: true, ManualRunwayPanel: true, ManualWindComponentPanel: true, LegWindLimits: true, CorrectionSourcePanel: true, AnnotationPanel: true, InfoPopover: true, RouterLink: true } },
   })
 }
 describe('Aircraft status line', () => {

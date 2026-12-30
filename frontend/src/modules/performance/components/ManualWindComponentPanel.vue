@@ -10,10 +10,10 @@ import { useI18n } from '@/shared/i18n/translate'
 import { formatWhen } from '@/shared/i18n/date-text'
 import { describeSource } from '@/modules/weather/plan-time'
 import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
-import { coreTextKey, localiseDecimal, localizeCoreText } from '../services/core-text'
+import { keyedCoreText, localiseDecimal, localizeCoreText } from '../services/core-text'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import type { Notification } from '@/core/domain/notification.schema'
-import { compareWindLimits, windLimitsNotChecked, WIND_LIMITS_NOT_CHECKED_NOTE } from '@/core/logic/wind-limits'
+import { compareWindLimits, windLimitsNotChecked, WIND_LIMITS_NOT_CHECKED_NOTE, WIND_LIMITS_UNCERTAIN } from '@/core/logic/wind-limits'
 import type { AircraftProfileWindLimit } from '@/core/adapters/aircraft.schema'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -97,19 +97,14 @@ const gustSource = computed<'pilot' | 'retrieved'>(() => !input.value.gustSpeed?
 const conservative = computed(() => correctionWindComponents(effective.value))
 const uncertain = computed(() => conservative.value.status === 'missing-variation' || (conservative.value.status === 'valid' && conservative.value.bounded))
 const notifications = computed(() => uncertain.value ? [] : compareWindLimits(effective.value, props.windLimits, gustSource.value, displayUnit.value))
-const notChecked = computed(() => uncertain.value && props.windLimits?.length ? 'Wind limits are not checked while the reference is uncertain.' : windLimitsNotChecked(effective.value, props.windLimits))
+const notChecked = computed(() => uncertain.value && props.windLimits?.length ? WIND_LIMITS_UNCERTAIN : windLimitsNotChecked(effective.value, props.windLimits))
 const input = defineModel<WindComponentInput>({ default: () => reactive({ runwayHeading: '', windDirection: '', windSpeed: '', unit: 'kt', runwayReference: 'not-stated', windReference: 'not-stated', variation: '' }) })
 // The saved preference sets only the unit of an empty wind entry; typed text converts through the selector.
 const entryEmpty = () => !input.value.windSpeed.trim() && !input.value.gustSpeed?.trim()
 if (entryEmpty()) input.value.unit = units.preferences.windSpeed
 watch(() => units.preferences.windSpeed, (unit) => { if (entryEmpty()) input.value.unit = unit }, { flush: 'sync' })
 const shared = useNotificationsStore()
-/** The core words the limit sentence in English; the key lets the shared list render it in the chosen language. */
-function limitKeyed(message: string): Pick<Notification, 'messageKey' | 'params'> {
-  const hit = coreTextKey(message)
-  return hit ? { messageKey: hit.key, params: hit.params as Record<string, string | number> } : {}
-}
-watch(notifications, list => shared.replace('wind', list.map(({ id, severity, message }) => ({ id, severity: severity as Notification['severity'], message, ...limitKeyed(message), context: 'Wind.Limits', persistent: false, dismissible: true }))), { immediate: true, flush: 'sync' })
+watch(notifications, list => shared.replace('wind', list.map(({ id, severity, message }) => ({ id, severity: severity as Notification['severity'], message, ...keyedCoreText(message), context: 'Wind.Limits', persistent: false, dismissible: true }))), { immediate: true, flush: 'sync' })
 onScopeDispose(() => shared.clear('wind'))
 // A heading typed for one runway must not silently apply to another selected runway.
 watch(() => runwayStore.current?.record.runway && [runwayStore.current.record.runway.aerodrome, runwayStore.current.record.runway.designator, runwayStore.current.record.runway.heading], () => { input.value.runwayHeading = '' }, { flush: 'sync' })

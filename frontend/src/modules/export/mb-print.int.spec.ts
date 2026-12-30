@@ -270,6 +270,27 @@ describe('M&B print presentation with real store calculation', () => {
     input.wind = { input: entries, result: computeWindComponents(entries) }
     expect(assembleMbPrint(input, new Date())!.windLimitsNotChecked).toBeNull()
   })
+  it('prints destination and alternate limit warnings and what was not checked, also without a departure wind', async () => {
+    const input = source()
+    input.profile!.windLimits = [{ component: 'MaxCrosswind', value: 10, classification: 'Limit' }]
+    input.windSpeedUnit = 'km/h'
+    const entries = { runwayHeading: '90', windDirection: '360', windSpeed: '12', unit: 'kt', runwayReference: 'true' as const, windReference: 'true' as const }
+    input.legWinds = [
+      { role: 'destination', place: 'EDXB 09', gustSource: 'pilot', input: entries },
+      { role: 'alternate', place: 'EDXC 18', gustSource: 'pilot', input: { ...entries, windReference: 'not-stated', variation: '5' } },
+    ]
+    const snapshot = assembleMbPrint(input, new Date())!
+    expect(snapshot.legWinds.map(leg => [leg.role, leg.notifications.map(note => note.id), leg.notChecked])).toEqual([
+      ['destination', ['CRIT-WX-001'], null], ['alternate', [], 'wind reference is uncertain'],
+    ])
+    const wrapper = mount(MbPrintPreview, { props: { source: input }, attachTo: document.body })
+    await wrapper.get('button').trigger('click')
+    expect(document.querySelector('[aria-label="Wind limits · Destination EDXB 09"]')!.textContent).toContain('CRITICAL: Crosswind exceeds Limit 10 kt (18.5 km/h) (manual wind) at destination EDXB 09.')
+    expect(document.querySelector('[aria-label="Wind limits · Alternate EDXC 18"]')!.textContent).toContain('Wind limits: not checked — wind reference is uncertain.')
+    wrapper.unmount()
+    entries.windDirection = '90'
+    expect(assembleMbPrint(input, new Date())!.legWinds.map(leg => leg.role)).toEqual(['alternate'])
+  })
   it('places steady and gust limit warnings beside the affected wind values', async () => {
     const input = source()
     const entries = { runwayHeading: '270', windDirection: '330', windSpeed: '20', gustSpeed: '30', unit: 'kt' }

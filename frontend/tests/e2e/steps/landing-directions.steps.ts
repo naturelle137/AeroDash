@@ -77,6 +77,10 @@ Given('the pilot enters alternate {string} with level runways {string} and {stri
   await page.locator('#fe-alternate-fuel').fill(fuel)
 })
 
+Given('the pilot enters alternate aerodrome {string} with level runways {string} and {string}, LDA {string} m each', async ({ page }, icao: string, first: string, second: string, lda: string) => {
+  await enterDirections(page, 'alternate', icao, first, second, lda)
+})
+
 Given('the pilot enters destination {string} with level {string} runways {string} and {string}, LDA {string} m each', async ({ page }, icao: string, condition: string, first: string, second: string, lda: string) => {
   await enterDirections(page, 'destination', icao, first, second, lda, condition)
 })
