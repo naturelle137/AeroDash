@@ -406,3 +406,26 @@ describe('buildDecisionViewInput landing on further runway directions', () => {
     expect(group({ ldaM: null }).lda).toMatchObject({ status: 'missing', input: { label: 'LDA of the destination runway', anchor: 'flight-destination' } })
   })
 })
+
+describe('other takeoff directions (REQ-UI-099)', () => {
+  const other = (over: Partial<RunwayContext> = {}) => runway({ id: 'takeoff-2', takeoffAlternative: '09', ...over })
+  const block = (over: Partial<RunwayContext> = {}) => decisionView(buildDecisionViewInput(context({ runways: [runway(), other(over)] }))).blocks.find((b) => b.id === 'takeoff-2')!
+
+  it('answers the takeoff rows only and leaves the planned block as it was', () => {
+    expect(block().rows.map((row) => row.id)).toEqual(['tor', 'tod'])
+    const alone = decisionView(buildDecisionViewInput(context({ runways: [runway()] }))).blocks
+    expect(decisionView(buildDecisionViewInput(context({ runways: [runway(), other()] }))).blocks.slice(0, alone.length)).toEqual(alone)
+  })
+
+  it('speaks with its tightest pair while closed, a failing one first', () => {
+    expect(block().alternative).toEqual({ name: '09', tightestRowId: 'tod' })
+    expect(block({ availableM: { tora: 200, toda: 600, lda: 800 } }).alternative?.tightestRowId).toBe('tor')
+  })
+
+  it('names what this direction lacks on each of its rows', () => {
+    const missing = { label: 'runway slope', anchor: 'manual-runway-slope' }
+    const lacking = block({ missing, corrected: [] })
+    expect(lacking.rows).toMatchObject([{ kind: 'missing', input: missing }, { kind: 'missing', input: missing }])
+    expect(lacking.alternative?.tightestRowId).toBe('tor')
+  })
+})

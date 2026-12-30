@@ -7,6 +7,7 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { assessCorrectionSources, OPERATIONS, profileFacts, type ManualConfiguration, type Operation, type RunwayFacts } from '@/core/logic/performance.correction-sources'
 import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
+import type { MissingInput } from '@/core/logic/decision-view'
 import { airacCyclesSinceSave, describeAiracAge, hasManualRunwayDraftContent, daysToDeclaredEffect, daysToDeclaredExpiry, runwayFreshness, validateManualRunway } from '@/core/logic/manual-runway'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
@@ -63,6 +64,22 @@ export type AlternateLanding = {
   corrected: CorrectedOperationPresentation | null
   /** The wind component and slope its calculation assumed. */
   conditions?: string | null
+}
+
+/** The takeoff on a saved departure direction other than the planned one, without any typed override. */
+export type OtherDepartureTakeoff = {
+  record: ManualRunwayRecord
+  /** "EDXA 08". */
+  place: string
+  /** The wind component along this runway, negative for a tailwind; null while it cannot be derived. */
+  headwindKt: number | null
+  available: ReturnType<typeof availableDistancesM>
+  /** The one input this direction lacks beyond the mass, pressure altitude and temperature all directions share. */
+  missing: MissingInput | null
+  corrected: CorrectedOperationPresentation | null
+  climbConditions: TakeoffClimbConditions | null
+  /** The wind component and slope its calculation assumed. */
+  conditions: string | null
 }
 
 type ComputedResult = {
@@ -149,16 +166,17 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   /** The aerodrome and runway an operation is calculated for. */
   const legRecord = (operation: Operation) => operation === 'landing' && destinationLeg.value ? destinationLeg.value.record : departureRecord.value
   const places = computed(() => destinationLeg.value && departureRecord.value ? { takeoff: legPlace(departureRecord.value), landing: destinationLeg.value.place } : undefined)
-  const derivedWind = computed(() => {
+  /** The one departure wind entry, resolved against a saved direction of the departure. */
+  const departureWindOn = (saved: ManualRunwayRecord['runway'] | undefined, typedHeading: string) => {
     const input = windInput()
-    const saved = !runway.storageError ? runway.current?.record.runway : undefined
     const entered = resolveWind({ ...input, gustSpeed: input.gustSpeed ?? '' }, weather.wind)
     const metar = weather.currentMetarWind
     const fallback = entered.source === 'none' && metar && saved?.icao === metar.station ? metar : null
     const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: input.gustSpeed?.trim() || fallback.wind.gust || '', directionRange: fallback.wind.range } : entered.value
     const retrieved = !!fallback || (entered.source === 'weather' && !!weather.windFieldSource('windDirection'))
-    return correctionWindComponents({ ...wind, runwayHeading: input.runwayHeading.trim() || (saved?.heading === undefined ? '' : String(saved.heading)), ...(saved ? runwayWindReferences(saved) : {}), ...(input.runwayHeading.trim() ? { runwayReference: 'not-stated' as const } : {}), windReference: retrieved ? 'true' : weather.windReference, ...(entered.source === 'weather' ? { otherWinds: weather.otherWinds } : {}) })
-  })
+    return correctionWindComponents({ ...wind, runwayHeading: typedHeading || (saved?.heading === undefined ? '' : String(saved.heading)), ...(saved ? runwayWindReferences(saved) : {}), ...(typedHeading ? { runwayReference: 'not-stated' as const } : {}), windReference: retrieved ? 'true' : weather.windReference, ...(entered.source === 'weather' ? { otherWinds: weather.otherWinds } : {}) })
+  }
+  const derivedWind = computed(() => departureWindOn(!runway.storageError ? runway.current?.record.runway : undefined, windInput().runwayHeading.trim()))
   const legWind = (operation: Operation) => operation === 'landing' && destinationLeg.value ? destinationLeg.value.wind : derivedWind.value
   const effectiveHeadwind = (operation: Operation) => {
     const wind = legWind(operation)
@@ -444,6 +462,47 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
   // Mass, pressure altitude and temperature are the same on every direction, so one acknowledgment covers them.
   const otherDestinationLandings = computed(() => otherDestinationLegs.value.map(leg => landingAt(leg, 'destination', ctx.value.landing, extrapolationAcknowledged.value)))
   const otherAlternateLandings = computed(() => otherAlternateLegs.value.map(leg => landingAt(leg, 'alternate', ctx.value.alternateLanding, false)))
+  /** Takeoff on another saved departure direction: the departure's conditions, that runway's wind component, slope and distances, no typed override. */
+  function takeoffOn(record: ManualRunwayRecord): OtherDepartureTakeoff {
+    const { profile, ready, takeoff } = ctx.value
+    const place = legPlace(record)
+    const wind = departureWindOn(record.runway, '')
+    const slope = declaredSlopeOf('takeoff', record)
+    const available = availableDistancesM(record)
+    const headwindKt = wind.status === 'valid' ? wind.headwind : null
+    const open: MissingInput | null = record.runway.heading === undefined ? { label: 'runway heading', anchor: 'manual-runway-bearing', runway: record }
+      : wind.status === 'missing-variation' ? { label: `magnetic variation of ${record.runway.aerodrome}`, anchor: 'manual-runway-variation', runway: record }
+      : wind.status !== 'valid' ? { label: 'departure wind and runway heading', anchor: 'weather-wind-direction' }
+      : !slope ? { label: 'runway slope', anchor: 'manual-runway-slope', runway: record }
+      : null
+    const base = { record, place, headwindKt, available, missing: open, corrected: null, climbConditions: null, conditions: null }
+    const resolved = pa.resolution.value
+    const temperatureText = temperatureResolved.value.value.trim()
+    if (open || !ready || !profile || takeoff.status !== 'ready' || resolved.status === 'blocked' || !temperatureText || wind.status !== 'valid') return base
+    const entered = parseLookupNumber(temperatureText)
+    const assessed = assessPerformance(profile, { takeoff, landing: { status: 'unavailable', reason: '' }, pressureAltitude: resolved.value, temperature: entered === null ? temperatureText : String(temperatureC(entered, temperatureResolved.value.unit)) }, new Date())
+    if (assessed.status !== 'assessed') return { ...base, missing: { label: 'aircraft performance data', anchor: 'prep-card-performance' } }
+    const group = assessed.takeoff
+    // Mass, pressure altitude and temperature are those of the planned direction, so one acknowledgment covers them.
+    if (group.status !== 'success' || (group.extrapolated && !extrapolationAcknowledged.value)) return { ...base, missing: { label: 'takeoff conditions inside the POH table range', anchor: 'prep-card-performance' } }
+    const facts = factsOf('takeoff', record)
+    const corrected = presentCorrectedOperation('takeoff', group, sourcesOf(facts), facts, { ...emptyCorrectionInputs().takeoff, headwind: String(wind.headwind), slope: slope!.text }, available, safetyFactors.takeoff, units.preferences.runwayDistance, place)
+    return {
+      ...base, corrected,
+      climbConditions: { massKg: takeoff.massKg, ...assessed.conditions, headwindKt: wind.headwind },
+      conditions: describeAssumedConditions({ headwind: String(wind.headwind), slope: slope!.text, wind, override: false, uncredited: corrected.status === 'applied' ? corrected.comparison.uncredited : [] }),
+    }
+  }
+  const otherDepartureTakeoffs = computed(() => !flightPlan || runway.storageError ? [] : flightPlan.departureOthers.map(takeoffOn))
+  /** True while a typed entry of Takeoff & landing changes the planned direction's takeoff; the others never use it. */
+  const takeoffTyped = computed(() => !!windInput().runwayHeading.trim() || [corrections.takeoff.headwind, corrections.takeoff.slope, corrections.takeoff.windFactor, corrections.takeoff.windAddend, corrections.takeoff.surfaceFactor, corrections.takeoff.surfaceAddend, corrections.takeoff.slopeFactor, corrections.takeoff.slopeAddend].some(value => !!value?.trim()))
+  /** Entries typed for one runway direction end with it when another is planned; a landing elsewhere keeps its own. */
+  function clearDirectionEntries(): void {
+    for (const operation of destinationLeg.value || destinationUnset.value ? ['takeoff'] as const : OPERATIONS) {
+      corrections[operation].headwind = ''
+      corrections[operation].slope = ''
+    }
+  }
   /** The wind component the selected landing direction is calculated with, a typed one included. */
   const takeoffHeadwindKt = computed(() => parseLookupNumber(effectiveHeadwind('takeoff')))
   const landingHeadwindKt = computed(() => parseLookupNumber(effectiveHeadwind('landing')))
@@ -578,6 +637,6 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
 
   const aircraftId = computed(() => ctx.value.profile?.id ?? null)
 
-  return { aircraftId, destinationLeg, destinationUnset, alternateLeg, alternateLanding, otherDestinationLegs, otherAlternateLegs, otherDestinationLandings, otherAlternateLandings, takeoffHeadwindKt, landingHeadwindKt, conditionsOpen, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
+  return { aircraftId, otherDepartureTakeoffs, takeoffTyped, clearDirectionEntries, destinationLeg, destinationUnset, alternateLeg, alternateLanding, otherDestinationLegs, otherAlternateLegs, otherDestinationLandings, otherAlternateLandings, takeoffHeadwindKt, landingHeadwindKt, conditionsOpen, declaredSlopes, pa, temperatureConfirmation, temperature, temperatureUnit, setTemperatureUnit, temperatureResolved, temperatureProvenance, temperatureWarnings, annotationWarnings, extrapolationAcknowledged, corrections, derivedWind, assumedConditions, windDescription, declaredSlope, effectiveSlope, missingVariationOf, safetyFactors, obstacle, applyObstacleUnits, obstacleAssessment, runwayObstacles, legacyObstacle, removeLegacyObstacle, saveLegacyObstacleToRunway, manualConfiguration, tables, rangeAttention, inputKey, compute, presentation, availableM, landingAvailableM, runwayFacts, takeoffClimbConditions }
 }
 export type PerformanceStep = ReturnType<typeof usePerformanceStep>
