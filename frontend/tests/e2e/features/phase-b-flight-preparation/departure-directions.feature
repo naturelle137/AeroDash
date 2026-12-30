@@ -95,3 +95,15 @@ Feature: A takeoff pair for each runway direction of the departure
       | width |
       | 1440  |
       | 390   |
+
+  @e2e @REQ-UI-081
+  Scenario: A departure slope entered after visiting the destination link is stored on the departure runway
+    Given the pilot enters destination "EDXB" runway "05" without a slope
+    And the pilot enters destination wind from "050" degrees true at "7" kt with QNH "1013" and "15" °C
+    When the pilot opens the takeoff direction "18"
+    And the pilot plans with takeoff direction "18"
+    And the pilot follows the missing landing roll
+    And the pilot follows the missing takeoff roll
+    And the pilot enters slope "1" uphill for the runway in the form
+    Then the takeoff pairs of the planned runway are calculated
+    And the landing pairs read "missing: landing runway slope"

@@ -109,3 +109,12 @@ Then('the refusal is captured as {string}', async ({ page, $testInfo }, name: st
   await page.screenshot({ path, animations: 'disabled' })
   await $testInfo.attach(name, { path, contentType: 'image/png' })
 })
+
+When('the pilot enters slope {string} uphill for the runway in the form', async ({ page }, slope: string) => {
+  await page.locator('#manual-runway-slope').fill(slope)
+  await page.locator('#manual-runway-slope-direction').selectOption('up')
+})
+
+Then('the takeoff pairs of the planned runway are calculated', async ({ page }) => {
+  for (const id of ['tor', 'tod']) await expect(view(page).getByTestId(`decision-row-runway-${id}`)).not.toHaveAttribute('data-state', 'missing')
+})
