@@ -41,6 +41,7 @@ export interface DisplayBlock {
   readonly caption: readonly string[]
   readonly rows: readonly DisplayRow[]
   readonly groupNotes?: Readonly<Record<string, string>>
+  readonly alternative?: { readonly name: string; readonly tightestRowId: string }
 }
 
 type Direction = 'up' | 'down'
@@ -121,6 +122,8 @@ const MISSING_INPUTS: Readonly<Record<string, MessageKey>> = {
   'surface type': 'mbp.decision.in.rwy.surfaceType', 'surface condition': 'mbp.decision.in.rwy.surfaceCondition',
   'tailwind correction': 'mbp.decision.in.tailwindCorrection', 'wind correction': 'mbp.decision.in.windCorrection',
   'slope correction': 'mbp.decision.in.slopeCorrection', 'surface correction': 'mbp.decision.in.surfaceCorrection',
+  'departure wind and runway heading': 'mbp.decision.in.departureWind',
+  'takeoff conditions inside the POH table range': 'mbp.decision.in.takeoffRange',
   'alternate QNH': 'mbp.decision.in.alternateQnh',
   'alternate temperature': 'mbp.decision.in.alternateTemperature',
   'alternate wind and runway heading': 'mbp.decision.in.alternateWind',
@@ -286,7 +289,7 @@ export function captionLine(line: string): string {
 /** Display-ready blocks; the visible text and the accessible text come from this one result. */
 export function describeDecisionBlocks(blocks: readonly DecisionBlock[], units: DecisionUnits): DisplayBlock[] {
   return blocks.map((block) => ({
-    id: block.id, title: blockTitle(block), caption: block.caption.map(captionLine), ...(block.groupNotes ? { groupNotes: block.groupNotes } : {}),
+    id: block.id, title: blockTitle(block), ...(block.alternative ? { alternative: block.alternative } : {}), caption: block.caption.map(captionLine), ...(block.groupNotes ? { groupNotes: block.groupNotes } : {}),
     rows: block.rows.map((row) => describeRow(row, units)),
   }))
 }
