@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { rangeText } from '@/modules/weather/range-text'
 import { formatWhen } from '@/shared/i18n/date-text'
 import { useWeatherInputsStore } from '@/modules/weather/stores/weather-inputs.store'
 import { resolveWind } from '@/core/logic/weather-inputs'
@@ -1646,7 +1647,7 @@ function markRunwayVerified(): string | null {
 
 const printSource = computed(() => {
   const { runway, entered, metar, fallback, windReference } = componentWind.value
-  const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed?.trim() ? windInput.value.gustSpeed : metar!.wind.gust ?? '' } : entered.value
+  const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: windInput.value.gustSpeed?.trim() ? windInput.value.gustSpeed : metar!.wind.gust ?? '', directionRange: fallback.wind.range } : entered.value
   // A pilot-typed gust always wins; otherwise a gust is retrieved exactly when its wind is.
   const gustSource: 'pilot' | 'retrieved' = !windInput.value.gustSpeed?.trim() && (fallback !== null || (entered.source === 'weather' && !!weatherInputs.windFieldSource('gustSpeed'))) ? 'retrieved' : 'pilot'
   const input: WindComponentInput = { ...wind, runwayHeading: windInput.value.runwayHeading.trim() || (runway?.heading === undefined ? '' : String(runway.heading)),
@@ -1672,7 +1673,7 @@ const printSource = computed(() => {
     const slope = leg?.record.runway.slope
     return {
       label: t('perf.op.landing'),
-      wind: wind?.status === 'valid' ? t('bp.altWind', { direction: t(wind.headwind >= 0 ? 'bp.headwind' : 'bp.tailwind'), headwind: formatNumber(Math.abs(wind.headwind), { maximumFractionDigits: 20 }), crosswind: formatNumber(wind.crosswind, { maximumFractionDigits: 20 }) }) : t('bp.notEnteredForDecision'),
+      wind: wind?.status === 'valid' ? t('bp.altWind', { direction: t(wind.headwind >= 0 ? 'bp.headwind' : 'bp.tailwind'), headwind: formatNumber(Math.abs(wind.headwind), { maximumFractionDigits: 20 }), crosswind: formatNumber(wind.crosswind, { maximumFractionDigits: 20 }) }) + (wind.range ? ` (${rangeText(wind.range)})` : '') : t('bp.notEnteredForDecision'),
       slope: slope ? `${slope.direction === 'down' && slope.percent > 0 ? '-' : ''}${slope.percent}` : '',
     }
   }
@@ -1702,7 +1703,7 @@ const printSource = computed(() => {
   if (!flightPlan.departure || runwayStore.storageError) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.departure') }), rows: [
     { id: 'temperature', label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${step.temperatureResolved.value.unit}` : t('bp.notEntered') },
     { id: 'qnh', label: t('wx.field.QNH'), value: qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}` : t('bp.notEntered') },
-    { id: 'wind', label: t('bp.ap.row.wind'), value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°` : Number(wind.windSpeed.replace(',', '.')) === 0 ? t('bp.ap.calm') : t('bp.ap.directionNotEntered')} ${t(windReference === 'true' ? 'bp.ref.true' : windReference === 'magnetic' ? 'bp.ref.magnetic' : 'bp.ref.notStated')}, ${wind.windSpeed} ${wind.unit}` : t('bp.notEntered') },
+    { id: 'wind', label: t('bp.ap.row.wind'), value: wind.windSpeed.trim() ? `${wind.windDirection ? `${wind.windDirection}°${wind.directionRange ? ` (${rangeText(wind.directionRange)})` : ''}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? t('bp.ap.calm') : rangeText(wind.directionRange) || t('bp.ap.directionNotEntered')} ${t(windReference === 'true' ? 'bp.ref.true' : windReference === 'magnetic' ? 'bp.ref.magnetic' : 'bp.ref.notStated')}, ${wind.windSpeed} ${wind.unit}` : t('bp.notEntered') },
   ], source: `${t('bp.src.selectRunway', { role: t('bp.role.departureLower') })} ${windSource}; ${step.temperatureProvenance.value}` })
   if (!flightPlan.local && !flightPlan.destination) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.destination') }), rows: [], source: t('bp.src.selectRunway', { role: t('bp.role.destinationLower') }) })
   if (flightPlan.alternateRef && !flightPlan.alternate) aerodromes.push({ title: t('bp.ap.runwayUnavailable', { role: t('bp.role.alternate') }), rows: [], source: t('bp.src.selectRunway', { role: t('bp.role.alternateLower') }) })
@@ -1736,7 +1737,7 @@ const printSource = computed(() => {
     weather: [
       { label: t('wx.field.Temperature'), value: temperature ? `${temperature} ${performanceStep.temperatureResolved.value.unit}${marker(performanceStep.temperatureResolved.value.source === 'weather' && !!weatherInputs.sourceOf('temperature') && weatherInputs.verified.temperature)}` : t('bp.unavailable'), source: temperature ? `${performanceStep.temperatureProvenance.value} ${performanceStep.temperatureProvenance.value.match(/retrieved|abgerufen/) ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailable') },
       { label: t('wx.field.QNH'), value: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${qnh.qnh} ${qnh.qnhUnit}${marker(!performanceStep.pa.draft.qnh.trim() && !!weatherInputs.sourceOf('qnh') && weatherInputs.verified.qnh)}` : t('bp.unavailableOrUnused'), source: performanceStep.pa.effectiveMethod.value === 'qnh-elevation' && qnh.qnh.trim() ? `${performanceStep.pa.qnhProvenance.value} ${performanceStep.pa.qnhProvenance.value.match(/retrieved|abgerufen/) ? '' : t('bp.sourceTimeUnavailable')}` : t('bp.unavailableOrUnused') },
-      { label: t('wx.field.WindDirection'), value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${marker(copiedWind && !!weatherInputs.windFieldSource('windDirection') && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? `${t('bp.ap.calm')}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.directionUnavailable') : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource(wind.windDirection ? 'windDirection' : 'windSpeed')) ? windSource : t('bp.src.manualEntry') },
+      { label: t('wx.field.WindDirection'), value: wind.windSpeed.trim() ? wind.windDirection ? `${wind.windDirection}°${wind.directionRange ? ` (${rangeText(wind.directionRange)})` : ''}${marker(copiedWind && !!weatherInputs.windFieldSource('windDirection') && weatherInputs.verified.windDirection)}` : Number(wind.windSpeed.replace(',', '.')) === 0 ? `${t('bp.ap.calm')}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : wind.directionRange ? `${rangeText(wind.directionRange)}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.directionUnavailable') : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource(wind.windDirection ? 'windDirection' : 'windSpeed')) ? windSource : t('bp.src.manualEntry') },
       { label: t('wx.field.WindSpeed'), value: wind.windSpeed.trim() ? `${wind.windSpeed} ${wind.unit}${marker(copiedWind && !!weatherInputs.windFieldSource('windSpeed') && weatherInputs.verified.windSpeed)}` : t('bp.unavailable'), source: fallback || (entered.source === 'weather' && weatherInputs.windFieldSource('windSpeed')) ? windSource : t('bp.src.manualEntry') },
       { label: t('fpx.wind.gust'), value: wind.gustSpeed.trim() ? `${wind.gustSpeed} ${wind.unit}${marker(copiedWind && gustSource === 'retrieved' && weatherInputs.verified.gustSpeed)}` : t('bp.unavailable'), source: wind.gustSpeed.trim() ? (gustSource === 'retrieved' ? t('bp.src.retrieved', { source: windSource }) : t('bp.src.manualEntry')) : t('bp.unavailable') },
     ] }

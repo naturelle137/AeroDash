@@ -114,5 +114,12 @@ Then('unavailable METAR wind produces no components', async ({ page }) => {
   await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} VRB04KT CAVOK`, reportTime: time.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
   await page.getByRole('button', { name: 'Check METAR' }).click()
   await expect(page.locator('#prep-card-weather')).toContainText('VRB04KT')
+  // Every direction counts: the full speed is tailwind and crosswind.
+  await expect(page.locator('[aria-label="Wind components"]')).toContainText('Tailwind4.0 kt')
+  await expect(page.locator('[aria-label="Wind components"]')).toContainText('Crosswind4.0 kt')
+  await page.unroute('https://wxdecoder.com/api/wx/EDDF')
+  await page.route('https://wxdecoder.com/api/wx/EDDF', route => route.fulfill({ json: { metar: { station: 'EDDF', raw: `EDDF ${stamp} /////KT CAVOK`, reportTime: time.toISOString(), reportTimeKnown: true } }, headers: { 'access-control-allow-origin': '*' } }))
+  await page.getByRole('button', { name: 'Check METAR' }).click()
+  await expect(page.locator('#prep-card-weather')).toContainText('/////KT')
   await expect(page.locator('[aria-label="Wind components"]')).toContainText('No wind components')
 })

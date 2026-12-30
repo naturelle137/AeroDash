@@ -19,7 +19,8 @@ import type { MessageKey } from '@/shared/i18n/catalogue'
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { metarLiquid, metarHeavyRain } from './metar-surface'
 import { useWeatherInputsStore, type WeatherField, type WeatherInputsStore } from './stores/weather-inputs.store'
-import { WIND_SPEED_UNITS } from '@/core/logic/wind-components'
+import { VARIABLE_DIRECTION, WIND_SPEED_UNITS } from '@/core/logic/wind-components'
+import { rangeText } from './range-text'
 import { QNH_UNITS } from '@/core/logic/pressure-altitude'
 import { metarGroups, metarValues, type MetarValues } from './metar-values'
 import { numberEntryError, qnhWarning, temperatureWarning } from '@/core/logic/entry-checks'
@@ -35,6 +36,11 @@ function clearInputs(): void {
   inputs.clear()
   // The button disappears with the entries; keep keyboard focus in the form.
   temperatureInput.value?.focus()
+}
+// The button disappears with the range; keep keyboard focus at the direction it belonged to.
+function removeRange(): void {
+  delete inputs.wind.directionRange
+  document.getElementById(`${idp}-wind-direction`)?.focus()
 }
 const isHpa = computed(() => inputs.qnh.qnhUnit === 'hPa')
 const rawErrors = computed(() => ({
@@ -99,9 +105,10 @@ const leftOpen = computed(() => {
     unused: open.filter((field) => groups[field]).map((field) => `${fieldName(field)} (${groups[field]})`),
   }
 })
-function windText({ direction, speed, unit, gust }: TafWindValue): string {
-  const mean = direction ? t('wx.panel.proposedWind', { direction, speed, unit }) : t('wx.panel.proposedCalm')
-  return gust ? `${mean}, ${t('wx.panel.proposedGust', { gust, unit })}` : mean
+function windText({ direction, speed, unit, gust, range }: TafWindValue): string {
+  const mean = direction ? t('wx.panel.proposedWind', { direction, speed, unit }) : range === VARIABLE_DIRECTION ? t('wx.panel.proposedVariable', { speed, unit }) : t('wx.panel.proposedCalm')
+  const gusting = gust ? `${mean}, ${t('wx.panel.proposedGust', { gust, unit })}` : mean
+  return direction && range ? `${gusting}, ${rangeText(range)}` : gusting
 }
 const groupText = (wind: TafGroupWind) => wind.group === 'base' ? tafGroupName(wind.group)
   : t('wx.panel.tafGroup', { group: tafGroupName(wind.group), from: formatWhen(new Date(wind.from).toISOString()), to: formatWhen(new Date(wind.to).toISOString()) })
@@ -344,6 +351,10 @@ async function check(): Promise<void> {
           </select>
           <p v-if="inputs.windFieldSource('windDirection')">{{ t('wx.panel.retrievedTrue') }}</p>
         </div>
+        <div v-if="inputs.wind.directionRange" class="range" :data-testid="`${idp}-wind-range`">
+          <p>{{ t('wx.range.note', { range: rangeText(inputs.wind.directionRange) }) }}</p>
+          <button type="button" @click="removeRange">{{ t('wx.range.remove') }}</button>
+        </div>
         <div class="value-unit">
           <label>{{ t('wx.panel.windSpeed') }}<input :id="`${idp}-wind-speed`" v-bind="checked(`${idp}-wind-speed`, errors.windSpeed)" v-model="inputs.wind.windSpeed" type="text" inputmode="decimal" autocomplete="off" /></label>
           <div class="unit-field"><UnitChoice :id="`${idp}-wind-unit`" :label="t('wx.panel.windSpeedUnit')" :options="WIND_SPEED_UNITS" :model-value="inputs.wind.unit" @update:model-value="inputs.setWindUnit($event)" /></div>
@@ -435,6 +446,9 @@ form { display: grid; gap: .4rem; }
 p[role="status"]:empty { position: absolute; }
 .station-row input { margin: 0; flex: 1 1 4.5rem; min-width: 4.5rem; max-width: 8rem; }
 .station-row button { margin: 0; flex: 0 0 auto; padding-inline: .6rem; white-space: nowrap; }
+.range { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.range p { flex: 1 1 14rem; }
+.range button { margin: 0; }
 .proposal { display: grid; gap: .5rem; justify-items: start; }
 .proposal button { min-width: 6rem; margin: 0; }
 .proposal .typed, .off-plan { color: var(--color-warning-text); font-weight: 600; }

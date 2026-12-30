@@ -1,4 +1,5 @@
 import { runwayFreshness, runwayVerification, SURFACE_CONDITIONS, type ManualRunwayRecord } from '@/core/logic/manual-runway'
+import { rangeText } from '@/modules/weather/range-text'
 import { formatWhen } from '@/shared/i18n/date-text'
 import type { FuelEntryUnit } from '@/core/logic/fuel-mass'
 import { formatFuelVolume } from '@/core/logic/unit-preferences'
@@ -16,7 +17,7 @@ export type AerodromeAppendix = { title: string; rows: AppendixRow[]; source: st
 /** Rows of the declared runway that print as unverified until the runway is verified. */
 export const RUNWAY_ROW_IDS = ['runway', 'elevation', 'surface', 'slope', 'obstacles'] as const
 export type BriefingAppendix = { aerodromes: AerodromeAppendix[]; fuel: AppendixRow[]; fuelNote: string; fuelMethod: string; aircraftSource: string; obstacleMethod: string; pressureBasis: string }
-type Weather = { temperature: string; temperatureUnit: string; qnh: { qnh: string; qnhUnit: string }; wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }; windReference: string; source?: string; verified?: { temperature?: boolean; qnh?: boolean; windDirection?: boolean; windSpeed?: boolean; gustSpeed?: boolean } }
+type Weather = { temperature: string; temperatureUnit: string; qnh: { qnh: string; qnhUnit: string }; wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string; directionRange?: string }; windReference: string; source?: string; verified?: { temperature?: boolean; qnh?: boolean; windDirection?: boolean; windSpeed?: boolean; gustSpeed?: boolean } }
 
 const ROLE_KEYS: Readonly<Record<string, MessageKey>> = { Departure: 'bp.role.departure', Destination: 'bp.role.destination', Alternate: 'bp.role.alternate' }
 const SURFACE_TYPE_KEYS = { paved: 'bp.ap.paved', grass: 'bp.ap.grass', unpaved: 'bp.ap.unpaved' } as const
@@ -34,7 +35,7 @@ export function aerodromeAppendix(role: string, record: ManualRunwayRecord, weat
     ...(surface.depthCm === undefined ? [] : [t('bp.ap.depth', { depth: num(surface.depthCm) })]),
     ...(surface.dampConfirmed ? [t('bp.ap.damp')] : [])].join(' · ')
   const windText = weather.wind.windSpeed.trim()
-    ? `${weather.wind.windDirection.trim() ? `${weather.wind.windDirection}°` : Number(weather.wind.windSpeed.replace(',', '.')) === 0 ? t('bp.ap.calm') : t('bp.ap.directionNotEntered')} ${t(weather.windReference === 'true' ? 'bp.ref.true' : weather.windReference === 'magnetic' ? 'bp.ref.magnetic' : 'bp.ref.notStated')}, ${td(weather.wind.windSpeed)} ${weather.wind.unit}${weather.wind.gustSpeed.trim() ? `, ${t('bp.ap.gust')} ${td(weather.wind.gustSpeed)} ${weather.wind.unit}` : ''}`
+    ? `${weather.wind.windDirection.trim() ? `${weather.wind.windDirection}°${weather.wind.directionRange ? ` (${rangeText(weather.wind.directionRange)})` : ''}` : Number(weather.wind.windSpeed.replace(',', '.')) === 0 ? t('bp.ap.calm') : rangeText(weather.wind.directionRange) || t('bp.ap.directionNotEntered')} ${t(weather.windReference === 'true' ? 'bp.ref.true' : weather.windReference === 'magnetic' ? 'bp.ref.magnetic' : 'bp.ref.notStated')}, ${td(weather.wind.windSpeed)} ${weather.wind.unit}${weather.wind.gustSpeed.trim() ? `, ${t('bp.ap.gust')} ${td(weather.wind.gustSpeed)} ${weather.wind.unit}` : ''}`
     : notEntered
   const rows: AppendixRow[] = [
     { id: 'runway', label: t('bp.ap.row.runway'), value: `${quantity(r.tora)} / ${quantity(r.toda)} / ${quantity(r.lda)}` },
