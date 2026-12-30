@@ -1027,9 +1027,11 @@ const decisionBlocks = computed(() => {
     entries: {
       pressureAltitudeReady: step.pa.resolution.value.status === 'ready',
       temperature: step.temperatureResolved.value.value,
-      headwind: { takeoff: step.corrections.takeoff.headwind, landing: step.corrections.landing.headwind },
-      slope: { takeoff: step.corrections.takeoff.slope, landing: step.corrections.landing.slope },
+      // The values the calculation uses, typed or derived, so a row names only what is really absent.
+      headwind: { takeoff: step.effectiveHeadwind('takeoff'), landing: step.effectiveHeadwind('landing') },
+      slope: { takeoff: step.effectiveSlope('takeoff'), landing: step.effectiveSlope('landing') },
     },
+    ...(destination ? { landingRunway: destination.record } : {}),
     missingVariation: {
       takeoff: step.missingVariationOf('takeoff') ? { aerodrome: step.missingVariationOf('takeoff')! } : null,
       landing: step.missingVariationOf('landing') ? { aerodrome: step.missingVariationOf('landing')!, ...(destination ? { runway: destination.record } : {}) } : null,

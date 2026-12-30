@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildDecisionViewInput, runwayDraftMissing, type DecisionContext, type FuelContext, type RunwayContext } from './decision-view-input'
+import type { MissingInput } from '@/core/logic/decision-view'
+import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
 import type { CorrectedOperationPresentation } from '@/modules/performance/services/corrected-distances'
 import type { MathCoreResult } from '@/core/domain/mass-balance.math-types'
 import { decisionView } from '@/core/logic/decision-view'
@@ -165,6 +167,17 @@ describe('buildDecisionViewInput', () => {
   it('names the landing wind component with its own input id', () => {
     const [block] = buildDecisionViewInput(context({ runways: [runway({ corrected: [], entries: { ...runway().entries, headwind: { takeoff: '0', landing: '' } } })] })).runways
     expect(block!.landingRoll).toMatchObject({ input: { label: 'landing wind component', anchor: 'performance-landing-headwind' } })
+  })
+  it('sends a missing slope to the saved runway it belongs to', () => {
+    const noSlope = { corrected: [], entries: { ...runway().entries, slope: { takeoff: '', landing: '' } } }
+    const destination = { runway: { designator: '27' } } as ManualRunwayRecord
+    const [own] = buildDecisionViewInput(context({ runways: [runway(noSlope)] })).runways
+    const [away] = buildDecisionViewInput(context({ runways: [runway({ ...noSlope, landingRunway: destination })] })).runways
+    expect(own!.landingRoll).toMatchObject({ input: { label: 'landing runway slope', anchor: 'manual-runway-slope' } })
+    expect((own!.landingRoll as { input: MissingInput }).input.runway).toBeUndefined()
+    expect(away!.takeoffRoll).toMatchObject({ input: { anchor: 'manual-runway-slope' } })
+    expect((away!.takeoffRoll as { input: MissingInput }).input.runway).toBeUndefined()
+    expect(away!.landingRoll).toMatchObject({ input: { anchor: 'manual-runway-slope', runway: destination } })
   })
   const blocks = (takeoff: CorrectedOperationPresentation, extra: Partial<RunwayContext> = {}) =>
     buildDecisionViewInput(context({ runways: [runway({ corrected: [takeoff, applied('landing')], ...extra })] })).runways[0]!

@@ -54,3 +54,19 @@ Feature: A takeoff pair for each runway direction of the departure
       | width |
       | 1440  |
       | 390   |
+
+  @e2e @REQ-UI-081
+  Scenario Outline: A planned departure without a slope asks for the slope, not for the wind it has
+    When the pilot views Flight Preparation <width> pixels wide
+    And the pilot opens the takeoff direction "18"
+    And the pilot plans with takeoff direction "18"
+    Then the planned takeoff runway is "TEST 18"
+    And the takeoff pairs of the planned runway read "missing: takeoff runway slope"
+    And the departure directions are captured as "slope-missing-<width>"
+    When the pilot follows the missing takeoff roll
+    Then the slope of runway "18" is ready to be entered
+
+    Examples:
+      | width |
+      | 1440  |
+      | 390   |

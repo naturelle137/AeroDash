@@ -84,6 +84,8 @@ export interface RunwayContext {
   }
   /** The aerodrome whose stored magnetic variation a wind component needs; null when none is missing. */
   readonly missingVariation?: Record<Operation, { readonly aerodrome: string; readonly runway?: ManualRunwayRecord } | null>
+  /** The destination runway a landing is planned on; absent when it is the departure's own. */
+  readonly landingRunway?: ManualRunwayRecord
   /** One-line condition notes of the departure and of the landing, when they differ. */
   readonly takeoffConditions?: string
   readonly landingConditions?: string
@@ -290,7 +292,8 @@ function operationMissing(run: RunwayContext, operation: Operation, withheld: Mi
   const variation = run.missingVariation?.[operation]
   if (variation && !run.entries.headwind[operation].trim()) return { label: `magnetic variation of ${variation.aerodrome}`, anchor: 'manual-runway-variation', ...(variation.runway ? { runway: variation.runway } : {}) }
   if (!run.entries.headwind[operation].trim()) return input(`${name} wind component`, `performance-${operation}-headwind`)
-  if (!run.entries.slope[operation].trim()) return input(`${name} runway slope`, `performance-${operation}-slope`)
+  // The slope belongs to the saved runway, so it is entered there.
+  if (!run.entries.slope[operation].trim()) return { ...input(`${name} runway slope`, 'manual-runway-slope'), ...(operation === 'landing' && run.landingRunway ? { runway: run.landingRunway } : {}) }
   return input('aircraft performance data', PERFORMANCE)
 }
 

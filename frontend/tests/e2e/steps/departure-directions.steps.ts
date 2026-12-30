@@ -79,3 +79,17 @@ Then('the departure directions are captured as {string}', async ({ page, $testIn
   await view(page).screenshot({ path, animations: 'disabled' })
   await $testInfo.attach(name, { path, contentType: 'image/png' })
 })
+
+Then('the takeoff pairs of the planned runway read {string}', async ({ page }, text: string) => {
+  for (const id of ['tor', 'tod']) await expect(view(page).getByTestId(`decision-row-runway-${id}`)).toContainText(text)
+})
+
+When('the pilot follows the missing takeoff roll', async ({ page }) => {
+  await view(page).getByTestId('decision-row-runway-tor').getByRole('link').click()
+})
+
+Then('the slope of runway {string} is ready to be entered', async ({ page }, designator: string) => {
+  await expect(page.locator('#manual-runway-slope')).toBeFocused()
+  await expect(page.locator('#manual-runway-slope')).toHaveValue('')
+  await expect(page.locator('#manual-runway-designator')).toHaveValue(designator)
+})
