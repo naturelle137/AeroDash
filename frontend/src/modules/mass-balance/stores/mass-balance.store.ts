@@ -131,6 +131,14 @@ export function stationPayload(s: StationInput): StationPayload {
 /**
  * The calculation input for the given stations: every quantity normalized to SI. A tank of an
  * unknown fuel type adds its warning to `fuelFallbackNotes`.
+ *
+ * Values are stored at rest in their original source unit (REQ-AD-014).
+ * Normalize EVERY geometric quantity to SI (kg, m, kg·m) at the adapter
+ * boundary before passing to the math core — not just mass. The arm unit
+ * is derived from the profile's `sourceUnit` (e.g. `lb-in`) rather than
+ * hardcoded to metres: an imperial profile with
+ * arms in inches would otherwise yield a wrong CG and a false in-envelope
+ * verdict (H-005 / H-006 class defect).
  */
 function assembleMathInput(
   { aircraft, catDef, envelope }: { aircraft: AircraftContext; catDef: CategoryDefinition; envelope: EnvelopePoint[] },
@@ -826,13 +834,6 @@ export const useMassBalanceStore = defineStore('massBalance', {
         return
       }
 
-      // Values are stored at rest in their original source unit (REQ-AD-014).
-      // Normalize EVERY geometric quantity to SI (kg, m, kg·m) at the adapter
-      // boundary before passing to the math core — not just mass. The arm unit
-      // is derived from the profile's `sourceUnit` (e.g. `lb-in`) rather than
-      // hardcoded to metres: an imperial profile with
-      // arms in inches would otherwise yield a wrong CG and a false in-envelope
-      // verdict (H-005 / H-006 class defect).
       const { massUnit: profileMassUnit } = parseSourceUnit(this.aircraft!.sourceUnit)!
 
       // Fail-closed on an unrecognized fuel type: surface a WARNING instead of

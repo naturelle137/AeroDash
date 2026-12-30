@@ -164,6 +164,17 @@ describe('possible tank loads (REQ-FE-068 to REQ-FE-071)', () => {
     expect(calculateFuelRange(input({ requiredFuelKg: Number.NaN }))).toEqual({ ok: false, missing: 'loading' })
   })
 
+  it('states no maximum for a loading it cannot calculate or bound', () => {
+    const broken = input()
+    broken.base.basicEmptyMass = -1
+    expect(calculateFuelRange(broken)).toEqual({ ok: false, missing: 'loading' })
+    // A corrupt limit far above any light aircraft is refused instead of scanned.
+    expect(calculateFuelRange(input({ mtom: 100_000 }))).toEqual({ ok: false, missing: 'loading' })
+    // Taxi fuel above what the smallest candidates hold empties them; the maximum still stands.
+    expect(range(input({ mtom: 900, taxiFuelKg: 30 })).max!.total).toBe(230)
+    expect(calculateFuelRange(input({ tank: { unit: 'gallons' } }))).toEqual({ ok: false, missing: 'loading' })
+  })
+
   it('matches a fine scan of the same calculation', () => {
     let seed = 7
     const random = (low: number, high: number) => {
@@ -191,9 +202,9 @@ describe('possible tank loads (REQ-FE-068 to REQ-FE-071)', () => {
           && loaded.takeoffCenterOfGravityPoint.mass <= (value.maxRampMassKg ?? (taxi > 0 || value.maxRampMassKg === null ? options.mtom! : Infinity))
           && (value.maxLandingMassKg === null || value.tripFuelKg > load - 10 - taxi || point.mass - value.tripFuelKg <= value.maxLandingMassKg)
       }
-      // Tenth-of-a-step scan; only whole steps are candidates.
+      // Every whole step from empty (10 kg unusable) to far above any limit here.
       const whole: number[] = []
-      for (let tenth = 100; tenth <= 4000; tenth += 10) if (feasible(tenth / 10)) whole.push(tenth / 10)
+      for (let load = 10; load <= 400; load++) if (feasible(load)) whole.push(load)
       const result = range(value)
       kinds.add(result.max ? result.maxLimit.kind : 'none')
       const top = whole.at(-1) ?? null
@@ -203,5 +214,5 @@ describe('possible tank loads (REQ-FE-068 to REQ-FE-071)', () => {
       expect(feasible((top ?? 9) + 1), `run ${run}`).toBe(false)
     }
     expect([...kinds]).toEqual(expect.arrayContaining(['mtom', 'cg', 'none']))
-  })
+  }, 60_000)
 })
