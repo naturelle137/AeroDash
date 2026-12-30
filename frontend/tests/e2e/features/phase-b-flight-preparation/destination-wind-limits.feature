@@ -27,3 +27,15 @@ Feature: Aircraft wind limits at the destination and the alternate
       | width | height |
       | 1440  | 1000   |
       | 390   | 844    |
+
+  @e2e @REQ-WX-009 @REQ-WX-011
+  Scenario: A variable destination METAR wind counts in full against the wind limits
+    Given the raw POH workflow viewport is 1440 by 1000
+    When the pilot imports a synthetic aircraft with wind limits
+    And the pilot selects the imported aircraft "D-WIND" in Flight Prep
+    And the pilot saves runway "36" with bearing "360"
+    And the pilot enters destination "EDXB" with level runways "09" and "27", LDA "600" m each
+    And the pilot takes over a destination METAR with wind "VRB07KT"
+    Then the "destination" shows "CRITICAL CRIT-WX-001: Tailwind exceeds Limit 5 kt (manual wind) at destination EDXB 09."
+    When the pilot opens the briefing pack
+    Then the briefing pack states "CRITICAL: Tailwind exceeds Limit 5 kt (manual wind) at destination EDXB 09."
