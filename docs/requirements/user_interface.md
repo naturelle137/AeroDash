@@ -584,6 +584,18 @@ If a landing correction is withheld for a runway direction, then the decision vi
 
 **Status:** Implemented. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/landing-directions.feature`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/src/modules/flight-plan/stores/flight-plan.store.spec.ts`.
 
+### REQ-UI-099: Other takeoff directions
+
+While the departure has more than one saved runway direction, the decision view and the Takeoff & landing answer shall list each direction that is not planned below the planned direction's pairs, as a closed entry that states its tightest takeoff pair, marks a failing one and opens to all takeoff rows.
+
+When the pilot selects "Plan with this runway" for a direction, the Flight Preparation view shall make it the departure runway without any entry, keep the former one in the list and clear the typed headwind component, slope and runway heading of the former one.
+
+While a typed entry changes the planned direction's takeoff, the list shall state that the other directions are calculated without it.
+
+A missing input of another direction shall not keep the Flight Preparation view from opening on its answers.
+
+**Status:** Implemented. Briefing Pack page one and local-flight landing pairs per direction are planned work. Tests: `frontend/tests/e2e/features/phase-b-flight-preparation/departure-directions.feature`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
+
 ### REQ-UI-096: German surplus wording
 
 Where the chosen language is German, the system shall name a surplus of mass, fuel or distance differently from the fuel reserve.

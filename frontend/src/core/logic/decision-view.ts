@@ -105,6 +105,13 @@ export interface DecisionBlock {
   readonly rows: readonly DecisionRow[]
   /** Conditions of one group of rows, keyed by the id of the group's first row (`tor` for takeoff, `ld` for landing). */
   readonly groupNotes?: Readonly<Record<string, string>>
+  /** Set on the takeoff of a departure direction that is not the planned one. */
+  readonly alternative?: {
+    /** Runway designator. */
+    readonly name: string
+    /** The row that speaks for the block while it is closed. */
+    readonly tightestRowId: string
+  }
 }
 
 export interface CgPointInput {
@@ -173,6 +180,8 @@ export interface RunwayInput {
   readonly obstacles?: readonly ObstacleInput[]
   /** A group that answers only the landing pair, such as the planned alternate; takeoff rows are omitted. */
   readonly landingOnly?: boolean
+  /** Set for a departure direction that is not the planned one, by its designator: only the takeoff rows are built. */
+  readonly takeoffAlternative?: string
   /** The aerodrome, pressure altitude, temperature and surface each group of rows was calculated for. */
   readonly takeoffConditions?: string
   readonly landingConditions?: string
@@ -280,6 +289,22 @@ function fuelBlock(fuel: FuelInput): DecisionBlock {
   return { id: 'fuel', title: 'Fuel', caption, rows: [row] }
 }
 
+/**
+ * The takeoff row nearest to or furthest beyond its limit: a failing distance first, then a failing obstacle,
+ * then an input still to be entered, then the smallest spare share of the runway.
+ */
+function tightestRow(rows: readonly DecisionRow[]): string {
+  const share = (row: PairRow) => row.margin / row.limit
+  const pairs = rows.filter((row): row is PairRow => row.kind === 'pair').sort((a, b) => share(a) - share(b))
+  const chosen = pairs.find((row) => row.failing)
+    ?? rows.find((row) => row.kind === 'obstacle' && row.failing)
+    // A correction the aircraft profile lacks withholds one value; the pair that can be computed still says more.
+    ?? rows.find((row) => row.kind === 'missing' && !row.input.profileCorrection)
+    ?? pairs[0]
+    ?? rows[0]
+  return chosen!.id
+}
+
 function runwayBlock(runway: RunwayInput): DecisionBlock {
   const against = (id: string, label: string, required: RunwayInput['takeoffRoll'], availableLabel: string, available: RunwayInput['tora']): DecisionRow => {
     if (required.status !== 'ok') return missing(id, label, required.input)
@@ -294,23 +319,27 @@ function runwayBlock(runway: RunwayInput): DecisionBlock {
     const failing = outcome.kind === 'within-tod' || (outcome.kind === 'estimated' && !outcome.above)
     return { kind: 'obstacle', id: `obstacle-${o.id}`, description: o.description, basis: o.basis, pastEndM: o.pastEndM, obstacleHeightM: o.obstacleHeightM, outcome, failing }
   })
+  const rows: DecisionRow[] = [
+    ...(runway.landingOnly ? [] : [
+      against('tor', 'Takeoff roll (TOR)', runway.takeoffRoll, 'TORA', runway.tora),
+      takeoffDistance,
+      ...obstacles,
+    ]),
+    ...(runway.takeoffAlternative !== undefined ? [] : [
+      against('ld', 'Landing distance from 50 ft (LD)', runway.landingDistance, 'LDA', runway.lda),
+      against('lr', 'Landing roll (LR)', runway.landingRoll, 'LDA', runway.lda),
+    ]),
+  ]
   return {
     id: runway.id,
     title: runway.title,
+    ...(runway.takeoffAlternative !== undefined ? { alternative: { name: runway.takeoffAlternative, tightestRowId: tightestRow(rows) } } : {}),
     caption: runway.caption,
     ...(runway.takeoffConditions || runway.landingConditions ? { groupNotes: {
       ...(runway.takeoffConditions && !runway.landingOnly ? { tor: runway.takeoffConditions } : {}),
       ...(runway.landingConditions ? { ld: runway.landingConditions } : {}),
     } } : {}),
-    rows: [
-      ...(runway.landingOnly ? [] : [
-        against('tor', 'Takeoff roll (TOR)', runway.takeoffRoll, 'TORA', runway.tora),
-        takeoffDistance,
-        ...obstacles,
-      ]),
-      against('ld', 'Landing distance from 50 ft (LD)', runway.landingDistance, 'LDA', runway.lda),
-      against('lr', 'Landing roll (LR)', runway.landingRoll, 'LDA', runway.lda),
-    ],
+    rows,
   }
 }
 

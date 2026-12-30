@@ -2,15 +2,18 @@
 import { computed } from 'vue'
 import { useI18n } from '@/shared/i18n/translate'
 import type { DisplayBlock } from '../services/decision-view-format'
+import DecisionAlternatives from './DecisionAlternatives.vue'
 import DecisionRows from './DecisionRows.vue'
 
-const props = defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean }>()
+const props = defineProps<{ blocks: readonly DisplayBlock[]; print?: boolean; typed?: boolean }>()
+defineEmits<{ plan: [id: string] }>()
+const alternatives = computed(() => props.blocks.filter((block) => block.alternative))
 
 /** On screen, runway blocks with a failing pair come before the other runway blocks, so it is on the first screen. */
 const screenBlocks = computed(() => {
   const rank = (block: DisplayBlock) => block.id === 'load' ? 0 : block.id === 'fuel' ? 1
     : block.rows.some((row) => row.state === 'failing' || row.state === 'statement-failing') ? 2 : 3
-  return [...props.blocks].sort((a, b) => rank(a) - rank(b))
+  return props.blocks.filter((block) => !block.alternative).sort((a, b) => rank(a) - rank(b))
 })
 
 const { t } = useI18n()
@@ -57,6 +60,7 @@ const { t } = useI18n()
         <h3 :id="`decision-block-${block.id}`" class="decision-block__title">{{ block.title }}</h3>
         <p v-for="line in block.caption" :key="line" class="decision-block__caption">{{ line }}</p>
         <DecisionRows :block="block" />
+        <DecisionAlternatives v-if="block.id === 'runway' && alternatives.length" :blocks="alternatives" :typed="typed" @plan="$emit('plan', $event)" />
       </section>
     </div>
     <p class="decision-view__note">
