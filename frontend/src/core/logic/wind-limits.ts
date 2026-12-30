@@ -1,6 +1,6 @@
 import type { AircraftProfileWindLimit } from '../adapters/aircraft.schema'
 import { windLimitToDisplay } from './unit-preferences'
-import { applicableWindInputs, computeWindComponents, gustWindInput, knotsPerUnit, reconcileReferences, type WindComponentInput, type WindSpeedUnit } from './wind-components'
+import { applicableWindInputs, computeWindComponents, correctionWindComponents, gustWindInput, knotsPerUnit, reconcileReferences, type WindComponentInput, type WindSpeedUnit } from './wind-components'
 
 /** Stored unit of a wind limit; profiles saved without one are in kt. */
 export const windLimitUnit = (limit: Pick<AircraftProfileWindLimit, 'unit'>): WindSpeedUnit => limit.unit ?? 'kt'
@@ -22,8 +22,10 @@ const NOT_CHECKED_FIELDS = [['runwayHeading', 'runway heading'], ['windDirection
  * null when there is nothing to check or the comparison is valid.
  */
 export const WIND_LIMITS_NOT_CHECKED_NOTE = 'No limit warning does not mean the wind is within limits.'
+export const WIND_LIMITS_UNCERTAIN = 'Wind limits are not checked while the reference is uncertain.'
+const isComparable = (limit: AircraftProfileWindLimit): boolean => COMPARABLE.includes(limit.component) && Number.isFinite(limit.value) && limit.value >= 0 && ['Limit', 'Demonstrated'].includes(limit.classification)
 export function windLimitsNotChecked(input: WindComponentInput, limits?: AircraftProfileWindLimit[]): string | null {
-  if (!limits?.some(limit => COMPARABLE.includes(limit.component) && Number.isFinite(limit.value) && limit.value >= 0 && ['Limit', 'Demonstrated'].includes(limit.classification))) return null
+  if (!limits?.some(isComparable)) return null
   const result = computeWindComponents(input)
   if (result.status === 'valid') return null
   const errors = result.status === 'invalid' ? result.errors : {}
@@ -32,6 +34,27 @@ export function windLimitsNotChecked(input: WindComponentInput, limits?: Aircraf
     ? ['runway heading missing', 'wind direction missing', 'wind speed missing']
     : NOT_CHECKED_FIELDS.filter(([field]) => field in errors).map(([field, label]) => `${label} ${typeof text(field) === 'string' && !(text(field) as string).trim() ? 'missing' : 'invalid'}`)
   return named.join(', ')
+}
+
+/** A landing leg other than the departure whose wind is compared too. `input` is null while no runway is selected for it. */
+export interface LegWind { role: 'destination' | 'alternate'; place: string; input: WindComponentInput | null; gustSource: 'pilot' | 'retrieved' }
+
+/**
+ * Limit comparison of one destination or alternate wind: the same rules as for the departure, with every warning naming the
+ * leg. `notChecked` names why nothing, or not everything, could be compared.
+ */
+export function assessLegWindLimits(leg: LegWind, limits?: AircraftProfileWindLimit[], displayUnit?: WindSpeedUnit) {
+  const none = { notifications: [] as ReturnType<typeof compareWindLimits>, notChecked: null as string | null }
+  if (!limits?.some(isComparable)) return none
+  if (!leg.input) return { ...none, notChecked: 'runway not selected' }
+  const correction = correctionWindComponents(leg.input)
+  if (correction.status === 'missing-variation' || (correction.status === 'valid' && correction.bounded)) return { ...none, notChecked: WIND_LIMITS_UNCERTAIN }
+  const gust = gustWindInput(leg.input)
+  const at = ` at ${leg.role} ${leg.place}.`
+  return {
+    notifications: compareWindLimits(leg.input, limits, leg.gustSource, displayUnit).map(note => ({ ...note, message: note.message.replace(/\.$/, at) })),
+    notChecked: windLimitsNotChecked(leg.input, limits) ?? (gust && computeWindComponents(gust).status === 'invalid' ? 'gust speed invalid' : null),
+  }
 }
 
 export function compareWindLimits(input: WindComponentInput, limits?: AircraftProfileWindLimit[], gustSource: 'pilot' | 'retrieved' = 'pilot', displayUnit?: WindSpeedUnit) {

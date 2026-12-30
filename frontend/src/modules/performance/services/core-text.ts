@@ -43,6 +43,8 @@ const LABEL_KEYS: Record<string, MessageKey> = {
   'wind speed unit missing': 'perf.core.label.unitMissing',
   'magnetic variation invalid': 'perf.core.label.variationInvalid',
   'magnetic variation missing': 'perf.core.label.variationMissing',
+  'gust speed invalid': 'perf.core.label.gustInvalid',
+  'runway not selected': 'perf.core.label.runwayUnselected',
 }
 
 type Rule = { re: RegExp; key: MessageKey; derive?: (groups: Record<string, string>) => Record<string, string> }
@@ -68,6 +70,9 @@ const RULES: readonly Rule[] = [
   { re: /^(?<label>Runway heading|Wind direction) must be from 1 to 360 degrees\.$/, key: 'perf.core.bearingRange' },
   { re: /^(?<label>Wind speed|Gust speed) must be a number from 0 to (?<max>\d+)\.$/, key: 'perf.core.speedRange' },
   { re: /^(?<component>Total wind|Tailwind|Crosswind|Gust) exceeds (?<classification>Limit|Demonstrated) (?<value>\S+) (?<unit>\S+)(?: \((?<conv>\S+) (?<cunit>\S+)\))? \((?<provenance>manual wind|retrieved gust|manual gust)\)\.$/, key: 'perf.core.windLimitExceeded', derive: CONVERTED },
+  { re: /^(?<component>Total wind|Tailwind|Crosswind|Gust) exceeds (?<classification>Limit|Demonstrated) (?<value>\S+) (?<unit>\S+)(?: \((?<conv>\S+) (?<cunit>\S+)\))? \((?<provenance>manual wind|retrieved gust|manual gust)\) at destination (?<place>.+)\.$/, key: 'perf.core.windLimitDestination', derive: CONVERTED },
+  { re: /^(?<component>Total wind|Tailwind|Crosswind|Gust) exceeds (?<classification>Limit|Demonstrated) (?<value>\S+) (?<unit>\S+)(?: \((?<conv>\S+) (?<cunit>\S+)\))? \((?<provenance>manual wind|retrieved gust|manual gust)\) at alternate (?<place>.+)\.$/, key: 'perf.core.windLimitAlternate', derive: CONVERTED },
+  { re: /^Wind limits are not checked while the reference is uncertain\.$/, key: 'perf.core.windUncertain' },
   { re: /^No limit warning does not mean the wind is within limits\.$/, key: 'perf.core.windLimitsNote' },
   { re: /^The POH corrections state no tailwind rule\.$/, key: 'perf.core.pohNoTailwind' },
   { re: /^The POH corrections state no rule for the runway condition (?<condition>.+)\.$/, key: 'perf.core.pohNoCondition' },
@@ -111,6 +116,12 @@ export function coreTextKey(text: string): { key: MessageKey; params: MessagePar
     return { key: rule.key, params, prefixed }
   }
   return null
+}
+
+/** Catalogue key and values of a core sentence, for a shared notification rendered in the chosen language. */
+export function keyedCoreText(message: string): { messageKey?: MessageKey; params?: Record<string, string | number> } {
+  const hit = coreTextKey(message)
+  return hit ? { messageKey: hit.key, params: hit.params as Record<string, string | number> } : {}
 }
 
 /** Names of the missing or invalid wind inputs ("runway heading missing, wind direction invalid"), each part translated. */
