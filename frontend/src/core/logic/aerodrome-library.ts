@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   draftFromManualRunway,
+  normalizeIcaoInput,
   recoverManualRunwayRecord,
   MANUAL_RUNWAY_RECORD_VERSION,
   type ManualRunway,
@@ -9,13 +10,13 @@ import {
 } from './manual-runway'
 
 /**
- * The aerodrome library: an aerodrome holds 1..n runway directions. Identifier, elevation and
- * variation are stored once per aerodrome. Name, surface and source stay with each direction,
+ * The aerodrome library: an aerodrome holds 1..n runway directions. Identifier, elevation,
+ * variation and a picked weather station are stored once per aerodrome. Name, surface and source stay with each direction,
  * because one aerodrome can have several strips; a change to them is carried to the directions
  * they also describe (see `applySharedChanges`). Stored values are never altered by grouping.
  */
 
-const SHARED_KEYS = ['aerodrome', 'icao', 'needsReview', 'fieldElevation', 'magneticVariation'] as const
+const SHARED_KEYS = ['aerodrome', 'icao', 'needsReview', 'fieldElevation', 'magneticVariation', 'weatherStation'] as const
 export type SharedAerodrome = Pick<ManualRunway, (typeof SHARED_KEYS)[number]>
 export type RunwayDirection = {
   savedAt: string
@@ -35,6 +36,31 @@ export function directionKey(runway: RunwayIdentity): string {
 /** ICAO indicator, or the airport name of a strip without one. */
 export function isSameAerodromeIdentity(a: Pick<ManualRunway, 'aerodrome' | 'icao'>, b: Pick<ManualRunway, 'aerodrome' | 'icao'>): boolean {
   return a.aerodrome.toLowerCase() === b.aerodrome.toLowerCase() && a.icao === b.icao
+}
+
+/** The same runway with this weather station; without one the field is absent. */
+export function withWeatherStation(runway: ManualRunway, station: string | undefined): ManualRunway {
+  const { weatherStation: _former, ...rest } = runway
+  return station ? { ...rest, weatherStation: station } : rest
+}
+
+/** The station stored for this aerodrome, whichever of its directions holds it. */
+export function weatherStationOf(aerodromes: readonly Aerodrome[], runway: Pick<ManualRunway, 'aerodrome' | 'icao'>): string | undefined {
+  return aerodromes.find((aerodrome) => aerodrome.shared.weatherStation && isSameAerodromeIdentity(aerodrome.shared, runway))?.shared.weatherStation
+}
+
+/**
+ * Stores the pilot's station on every entry of this aerodrome; null removes it. The aerodrome's
+ * own indicator and anything but four letters are refused (null).
+ */
+export function setWeatherStation(aerodromes: readonly Aerodrome[], runway: Pick<ManualRunway, 'aerodrome' | 'icao'>, station: string | null): Aerodrome[] | null {
+  const picked = station === null ? undefined : normalizeIcaoInput(station)
+  if (picked === null || (picked !== undefined && picked === runway.icao)) return null
+  return aerodromes.map((aerodrome) => {
+    if (!isSameAerodromeIdentity(aerodrome.shared, runway)) return aerodrome
+    const { weatherStation: _former, ...shared } = aerodrome.shared
+    return { ...aerodrome, shared: picked ? { ...shared, weatherStation: picked } : shared }
+  })
 }
 
 /** `07L` to `25R`; null for a designator that does not name a direction in tens of degrees. */
@@ -170,7 +196,9 @@ export function applySharedChanges(target: ManualRunway, before: ManualRunway, a
  * and variation. An `origin` of another identity is ignored: joining it would rename its
  * directions. Changes against the replaced or origin values are carried to the siblings.
  */
-export function saveDirection(aerodromes: readonly Aerodrome[], record: ManualRunwayRecord, from?: ManualRunway): Aerodrome[] {
+export function saveDirection(aerodromes: readonly Aerodrome[], entry: ManualRunwayRecord, from?: ManualRunway): Aerodrome[] {
+  // A runway typed anew carries no station; the aerodrome keeps the one it has.
+  const record = { ...entry, runway: withWeatherStation(entry.runway, entry.runway.weatherStation ?? weatherStationOf(aerodromes, entry.runway)) }
   const origin = from && isSameAerodromeIdentity(from, record.runway) ? from : undefined
   const existing = findDirection(aerodromes, record.runway)
   const key = aerodromeGroupKey(record.runway)

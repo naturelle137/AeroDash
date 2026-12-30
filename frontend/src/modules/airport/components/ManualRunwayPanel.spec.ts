@@ -504,7 +504,7 @@ describe('ManualRunwayPanel', () => {
     await fill(view)
     await view.get('form').trigger('submit')
     const stored = JSON.parse(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)!)
-    expect(stored.schemaVersion).toBe(8)
+    expect(stored.schemaVersion).toBe(9)
     expect(stored.runway.tora).toEqual({ value: 2000, unit: 'ft' })
     expect(stored.runway.lda).toEqual({ value: 550, unit: 'm' })
     expect(stored.runway.fieldElevation).toEqual({ value: -12, unit: 'ft' })
@@ -645,7 +645,7 @@ describe('ManualRunwayPanel', () => {
   it.each([
     ['damaged JSON', '{oops', 'damaged or invalid'],
     ['tampered values', JSON.stringify({ schemaVersion: 1, savedAt: '2026-11-12T10:00:00.000Z', runway: { aerodrome: 'TEST' } }), 'damaged or invalid'],
-    ['future version', JSON.stringify({ schemaVersion: 9, savedAt: '2026-11-12T10:00:00.000Z', runway: {} }), 'newer format version 9'],
+    ['future version', JSON.stringify({ schemaVersion: 10, savedAt: '2026-11-12T10:00:00.000Z', runway: {} }), 'newer format version 10'],
   ])('visibly ignores %s storage and lets the pilot clear it', async (_name, raw, message) => {
     localStorage.setItem(MANUAL_RUNWAY_STORAGE_KEY, raw)
     const view = mount(ManualRunwayPanel)
@@ -963,5 +963,34 @@ describe('runway help language', () => {
     expect(helpText(view, 'Flugplatzhöhe')).toContain('nicht die Druckhöhe')
     view.unmount()
     useLocale().setLocale('en')
+  })
+})
+
+describe('Weather station in the aerodrome library', () => {
+  it('is set, changed and removed once per aerodrome', async () => {
+    const view = mount(ManualRunwayPanel)
+    const store = useManualRunwayStore()
+    await fill(view)
+    await view.vm.$nextTick()
+    expect(store.save()).toBe(true)
+    await view.vm.$nextTick()
+    const editor = () => view.get('.weather-station')
+    const stored = () => store.recent.map((record) => record.runway.weatherStation)
+    expect(view.findAll('.weather-station')).toHaveLength(1)
+    await editor().get('input').setValue('test')
+    await editor().get('form').trigger('submit')
+    expect(editor().text()).toContain('another station')
+    expect(stored()).toEqual([undefined])
+    await editor().get('input').setValue('zzzm')
+    await editor().get('form').trigger('submit')
+    expect(editor().get('summary').text()).toBe('Weather station: ZZZM')
+    expect(store.saved?.runway.weatherStation).toBe('ZZZM')
+    await editor().get('input').setValue('ZZZN')
+    await editor().get('form').trigger('submit')
+    expect(stored()).toEqual(['ZZZN'])
+    await editor().findAll('button').find((button) => button.text() === 'Remove station')!.trigger('click')
+    expect(stored()).toEqual([undefined])
+    expect(store.saved?.runway.weatherStation).toBeUndefined()
+    view.unmount()
   })
 })

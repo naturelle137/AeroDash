@@ -16,8 +16,10 @@ import { tafForecast, type TafGroupWind, type TafReading, type TafWindValue } fr
 import { describeSource, fieldList, OBSERVATION_SPAN_MS, planMark } from './plan-time'
 import { tafGroupName } from './source-text'
 import type { MessageKey } from '@/shared/i18n/catalogue'
-import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { metarLiquid, metarHeavyRain } from './metar-surface'
+import { stationNote } from './station-note'
+import { normalizeIcaoInput } from '@/core/logic/manual-runway'
 import { useWeatherInputsStore, type WeatherField, type WeatherInputsStore } from './stores/weather-inputs.store'
 import { VARIABLE_DIRECTION, WIND_SPEED_UNITS } from '@/core/logic/wind-components'
 import { rangeText } from './range-text'
@@ -61,7 +63,7 @@ const warnings = computed(() => {
 // Ties a field to its message for assistive technology.
 const checked = (id: string, error: string | null | undefined, warning?: string | null) =>
   ({ 'aria-invalid': !!error, 'aria-describedby': error || warning ? `${id}-check` : undefined })
-const props = withDefaults(defineProps<{ /** When this aerodrome is used, as planned for the flight. */ plannedTime?: number | null; /** A local flight lands here again at this time. */ returnTime?: number | null; /** ICAO indicator of the flight's aerodrome these inputs belong to. */ station?: string; store?: WeatherInputsStore; idPrefix?: string; title?: string }>(), { idPrefix: 'weather', title: 'Weather inputs for Flight Prep' })
+const props = withDefaults(defineProps<{ /** When this aerodrome is used, as planned for the flight. */ plannedTime?: number | null; /** A local flight lands here again at this time. */ returnTime?: number | null; /** ICAO indicator of the flight's aerodrome these inputs belong to. */ station?: string; /** The flight's aerodrome as the library names it. */ aerodrome?: string; /** The station the pilot stored for this aerodrome. */ pickedStation?: string; store?: WeatherInputsStore; idPrefix?: string; title?: string }>(), { idPrefix: 'weather', title: 'Weather inputs for Flight Prep' })
 // Callers hand over the English heading; the known ones are shown in the chosen language.
 const TITLES: Record<string, MessageKey> = { 'Weather inputs for Flight Prep': 'wx.panel.title', 'Destination weather inputs': 'wx.panel.titleDestination', 'Alternate weather inputs': 'wx.panel.titleAlternate' }
 const heading = computed(() => (TITLES[props.title] ? t(TITLES[props.title]!) : props.title))
@@ -69,7 +71,7 @@ const inputs = props.store ?? useWeatherInputsStore()
 provide('weatherInputs', inputs)
 const idp = props.idPrefix
 const metarId = idp === 'weather' ? 'manual-metar' : `${idp}-manual-metar`
-const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string]; station: [value: string] }>()
+const emit = defineEmits<{ forecast: [value: { station: string; time: string; source: 'TAF'; validFrom: string; validTo: string; liquid: boolean; heavy?: boolean } | null]; observation: [value: { station: string; time: string; source?: 'manual METAR'; liquid: boolean; heavy?: boolean } | null]; apply: [field: WeatherField, values: MetarValues, source: string]; station: [value: string]; pick: [station: string] }>()
 const taf = ref<TafReading | null>(null)
 /** The station the service reported no TAF for. */
 const tafAbsent = ref('')
@@ -196,6 +198,33 @@ function useManualMetar(): void {
   manualMessage.value = msg('wx.panel.manualAccepted', { station: match[1]!, time: formatWhen(time) })
   expiry = setTimeout(() => { emit('observation', null); manualMessage.value = msg('wx.panel.manualOutdated') }, 3600000 - (now - observed.getTime()) + 1)
 }
+/** What the one-tap retrieval asks for: the pilot's station, else the aerodrome's own. */
+const lookup = computed(() => props.pickedStation ?? props.station)
+const own = computed(() => props.aerodrome ? { aerodrome: props.aerodrome, ...(props.station ? { icao: props.station } : {}) } : null)
+/** A looked-up report of another station than the aerodrome itself. */
+const otherStation = computed(() => {
+  const station = report.value?.station ?? stationTaf.value?.station
+  return own.value && station && station !== props.station ? station : null
+})
+const sourceNote = computed(() => stationNote(inputs, own.value))
+/** Set once a retrieval found nothing for this aerodrome: the pilot may name the station to use. */
+const asking = ref(false)
+const stationEntry = ref('')
+const stationError = ref<Msg | null>(null)
+async function pickStation(): Promise<void> {
+  const value = normalizeIcaoInput(stationEntry.value)
+  if (value === null || value === props.station) {
+    stationError.value = msg('wx.station.invalid')
+    return
+  }
+  emit('pick', value)
+  await nextTick()
+  if (props.pickedStation !== value) {
+    stationError.value = msg('wx.station.failed')
+    return
+  }
+  fetchStation()
+}
 const icao = ref('')
 /** The report was asked for by the one-tap retrieval: it follows the flight's aerodrome and keeps the lookup folded. */
 const fromFlight = ref(false)
@@ -246,21 +275,26 @@ function typeStation(): void {
 }
 function fetchStation(): void {
   fromFlight.value = true
-  if (!props.station) {
+  if (!lookup.value) {
     clearReport()
     clearTaf()
     icao.value = ''
+    asking.value = !!props.aerodrome
     message.value = msg('wx.panel.noIndicator')
     return
   }
-  icao.value = props.station
-  emit('station', props.station)
+  icao.value = lookup.value
+  emit('station', lookup.value)
   void check()
 }
 defineExpose({ fetchStation })
 // Another aerodrome on this leg: the report fetched for the former one must not stay on offer.
-watch(() => props.station, (station) => {
-  const former = (other: string | undefined) => !!other && other !== station
+watch(() => [props.aerodrome, props.station, props.pickedStation], () => {
+  asking.value = false
+  stationEntry.value = ''
+  stationError.value = null
+  const former = (other: string | undefined) => !!other && other !== props.station && other !== props.pickedStation
+  if (message.value?.key === 'wx.panel.noIndicator') message.value = null
   if (!fromFlight.value && !former(report.value?.station) && !former(taf.value?.station)) return
   fromFlight.value = false
   clearReport()
@@ -274,6 +308,7 @@ watch(() => props.station, (station) => {
 async function check(): Promise<void> {
   clearReport()
   clearTaf()
+  asking.value = false
   const currentRequest = request
   const station = icao.value.trim().toUpperCase()
   if (!/^[A-Z]{4}$/.test(station)) {
@@ -298,6 +333,8 @@ async function check(): Promise<void> {
     const metar: unknown = data.metar
     if (metar === null) {
       message.value = msg('wx.panel.none')
+      // Only the aerodrome's own missing report raises the question, and only until it is answered.
+      asking.value = !!props.aerodrome && !props.pickedStation && station === props.station
       return
     }
     if (!metar || typeof metar !== 'object' || !('raw' in metar) || typeof metar.raw !== 'string' || !('station' in metar) || metar.station !== station || !('reportTime' in metar) || typeof metar.reportTime !== 'string' || !('reportTimeKnown' in metar) || metar.reportTimeKnown !== true) throw new Error('malformed')
@@ -376,6 +413,7 @@ async function check(): Promise<void> {
       <template v-for="field in (['wind', 'temperature', 'qnh'] as const)" :key="field">
         <p v-if="inputs.sourceOf(field)" :class="{ 'off-plan': offPlan(inputs.sourceOf(field)!) }">{{ t('wx.panel.source', { field: t(`wx.src.${field}`), source: describeSource(inputs.sourceOf(field)!, planned) }) }}<template v-if="field === 'wind' && inputs.windFieldSource('windDirection')">{{ ' — ' + t('wx.panel.windTrue') }}</template></p>
       </template>
+      <p v-if="sourceNote" class="station-note" :data-testid="`${idp}-station-source`">{{ sourceNote }}</p>
       <p v-if="missing" class="off-plan" role="alert">{{ missing }}</p>
       <button v-if="clearable" type="button" @click="clearInputs">{{ t('wx.panel.clear') }}</button>
     </fieldset>
@@ -393,6 +431,17 @@ async function check(): Promise<void> {
       </form>
     </AdvancedSection>
     <p role="status">{{ online ? msgText(message) : t('wx.panel.offline') }}</p>
+    <p v-if="otherStation" class="station-note" :data-testid="`${idp}-station-note`">{{ t('wx.station.note', { station: otherStation, aerodrome: aerodrome! }) }}</p>
+    <p v-if="pickedStation && message?.key === 'wx.panel.none'">{{ t('wx.station.changeHint') }}</p>
+    <form v-if="asking && !pickedStation" class="station-ask" :data-testid="`${idp}-station-ask`" @submit.prevent="pickStation">
+      <label :for="`${idp}-picked-station`">{{ t('wx.station.ask', { aerodrome: aerodrome! }) }}</label>
+      <p>{{ t('wx.station.why') }}</p>
+      <div class="entry station-row">
+        <input :id="`${idp}-picked-station`" v-model="stationEntry" type="text" maxlength="4" autocomplete="off" @input="stationError = null" />
+        <button type="submit">{{ t('wx.station.save') }}</button>
+      </div>
+      <p v-if="stationError" class="field-error" role="alert">{{ msgText(stationError) }}</p>
+    </form>
     <p v-if="report?.stale">{{ t('wx.panel.metarLine', { station: report.station, time: formatWhen(report.time), age: age(report.time) }) }}{{ ' · ' + t('wx.outdated') }}</p>
     <div v-if="showProposal" class="proposal" role="group" :aria-label="t('wx.panel.applyObservation')">
       <div :id="`${idp}-proposal`" class="proposed" data-testid="weather-proposal">
@@ -449,6 +498,7 @@ p[role="status"]:empty { position: absolute; }
 .range { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .range p { flex: 1 1 14rem; }
 .range button { margin: 0; }
+.station-note { font-weight: 600; }
 .proposal { display: grid; gap: .5rem; justify-items: start; }
 .proposal button { min-width: 6rem; margin: 0; }
 .proposal .typed, .off-plan { color: var(--color-warning-text); font-weight: 600; }

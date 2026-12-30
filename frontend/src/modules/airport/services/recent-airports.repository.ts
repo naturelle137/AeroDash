@@ -6,6 +6,7 @@ import {
   removeDirection,
   saveDirection,
   serializeAerodromes,
+  setWeatherStation,
   type Aerodrome,
 } from '@/core/logic/aerodrome-library'
 
@@ -50,4 +51,11 @@ export function removeRecentAirport(record: ManualRunwayRecord): ManualRunwayRec
   const existing = loadAerodromes()
   if (!existing) return null
   return write(removeDirection(existing, record.runway))
+}
+
+/** Stores the pilot's weather station with the aerodrome; null removes it. Null result: nothing was written. */
+export function saveAerodromeWeatherStation(runway: Pick<ManualRunway, 'aerodrome' | 'icao'>, station: string | null): ManualRunwayRecord[] | null {
+  const existing = loadAerodromes()
+  const next = existing && setWeatherStation(existing, runway, station)
+  return next ? write(next) : null
 }

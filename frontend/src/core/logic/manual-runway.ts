@@ -256,7 +256,11 @@ export const LegacyAerodromeRunwaySchema = runwayShape
 export const ManualRunwaySchema = runwayShape.extend({
   icao: z.string().regex(ICAO_INDICATOR).optional(),
   needsReview: z.literal(true).optional(),
+  weatherStation: z.string().regex(ICAO_INDICATOR).optional(),
 }).strict().refine(
+  (runway) => runway.weatherStation === undefined || runway.weatherStation !== runway.icao,
+  { message: 'The weather station is another one than the aerodrome.' },
+).refine(
   (runway) => runway.icao !== undefined ? runway.aerodrome === runway.icao && !runway.needsReview : runway.needsReview === true || (runway.airportName !== undefined && runway.aerodrome === runway.airportName),
   { message: 'The aerodrome is the ICAO indicator, or the airport name when there is none.' },
 )
@@ -268,6 +272,11 @@ export type ManualRunway = {
   /** A migrated record whose old aerodrome text could not be placed; the pilot must confirm the ICAO choice. */
   needsReview?: true
   airportName?: string
+  /**
+   * Station the pilot picked for an aerodrome without its own report, stored once per aerodrome.
+   * Not part of the runway declaration: no form field, no verification, ignored by `sameManualRunway`.
+   */
+  weatherStation?: string
   designator: string
   /** Pilot-entered heading in degrees (1–360); absent when not entered. */
   heading?: number
@@ -298,9 +307,10 @@ const UNDECLARED_IN_V3 = { airportName: true, asda: true, slope: true } as const
 const LEGACY_RUNWAY_RECORD_VERSION = 6 as const
 export const RUNWAY_VERIFY_FIELDS = ['tora', 'lda', 'toda', 'asda', 'heading', 'slope', 'fieldElevation', 'surface'] as const
 export type RunwayVerifyField = typeof RUNWAY_VERIFY_FIELDS[number]
-export const MANUAL_RUNWAY_RECORD_VERSION = 8 as const
-/** Version 7 had no obstacles; the record is otherwise identical to version 8. */
+export const MANUAL_RUNWAY_RECORD_VERSION = 9 as const
+/** Version 7 had no obstacles and version 8 no weather station; the records are otherwise identical. */
 const PREVIOUS_RUNWAY_RECORD_VERSION = 7 as const
+const STATIONLESS_RUNWAY_RECORD_VERSION = 8 as const
 const RecordV6Schema = z.object({
   schemaVersion: z.literal(LEGACY_RUNWAY_RECORD_VERSION),
   savedAt: z.iso.datetime(),
@@ -687,9 +697,9 @@ export function recoverManualRunwayRecord(raw: string | null): ManualRunwayRecov
     if (!legacy.success) return { status: 'corrupt' }
     value = { ...legacy.data, schemaVersion: PREVIOUS_RUNWAY_RECORD_VERSION, runway: migrateAerodrome(legacy.data.runway) }
   }
-  if (typeof value === 'object' && value !== null && 'schemaVersion' in value && value.schemaVersion === PREVIOUS_RUNWAY_RECORD_VERSION) {
-    const legacy = RecordV6Schema.extend({ schemaVersion: z.literal(PREVIOUS_RUNWAY_RECORD_VERSION), runway: ManualRunwaySchema }).safeParse(value)
-    if (!legacy.success) return { status: 'corrupt' }
+  if (typeof value === 'object' && value !== null && 'schemaVersion' in value && (value.schemaVersion === PREVIOUS_RUNWAY_RECORD_VERSION || value.schemaVersion === STATIONLESS_RUNWAY_RECORD_VERSION)) {
+    const legacy = RecordV6Schema.extend({ schemaVersion: z.union([z.literal(PREVIOUS_RUNWAY_RECORD_VERSION), z.literal(STATIONLESS_RUNWAY_RECORD_VERSION)]), runway: ManualRunwaySchema }).safeParse(value)
+    if (!legacy.success || legacy.data.runway.weatherStation !== undefined) return { status: 'corrupt' }
     value = { ...legacy.data, schemaVersion: MANUAL_RUNWAY_RECORD_VERSION }
   }
   const parsed = ManualRunwayRecordSchema.safeParse(value)

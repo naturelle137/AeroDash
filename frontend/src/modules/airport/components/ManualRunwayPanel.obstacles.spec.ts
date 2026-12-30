@@ -34,7 +34,7 @@ describe('ManualRunwayPanel obstacles', () => {
     await addObstacle(view, 0, { description: 'Tree line', height: '50', reference: 'aerodrome', distance: '600' })
     await addObstacle(view, 1, { description: 'Mast', height: '400', reference: 'amsl', distance: '1200' })
     await view.get('form').trigger('submit')
-    expect(stored().schemaVersion).toBe(8)
+    expect(stored().schemaVersion).toBe(9)
     expect(stored().runway.obstacles.map((o: { description: string }) => o.description)).toEqual(['Tree line', 'Mast'])
     expect(stored().runway.obstacles[1].height).toEqual({ value: 400, unit: 'ft', reference: 'amsl' })
     view.unmount()
