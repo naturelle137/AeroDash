@@ -693,6 +693,7 @@ select:disabled { opacity: .6; }
 .field-error::before { content: '⚠ '; }
 .obstacle-row { display: grid; gap: .5rem; padding-bottom: .75rem; border-bottom: 1px dashed var(--color-border); }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.weather-station { margin-bottom: .5rem; }
 .weather-station summary { min-height: 44px; display: flex; align-items: center; }
 .weather-station form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; }
 .weather-station label { display: grid; gap: .25rem; min-width: 0; }

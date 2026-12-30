@@ -91,7 +91,8 @@ describe('an aerodrome without its own report', () => {
       expect(altitude.resolution.value).toMatchObject({ status: 'ready', method: 'qnh-elevation' })
       // 900 ft field elevation plus the 15.25 hPa below standard; a sea-level or station elevation would not land here.
       const resolved = altitude.resolution.value
-      expect(resolved.status === 'ready' && resolved.displayFt > 1300 && resolved.displayFt < 1340).toBe(true)
+      const feet = resolved.status === 'ready' ? resolved.displayFt : null
+      expect(feet !== null && feet > 1300 && feet < 1340).toBe(true)
       useLocale().setLocale('de')
       await flushPromises()
       expect(view.get('[data-testid=weather-station-note]').text()).toBe(`Wetterstation ZZZM, nicht ${name} selbst.`)
