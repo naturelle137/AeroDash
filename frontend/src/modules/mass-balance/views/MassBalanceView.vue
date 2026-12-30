@@ -1124,6 +1124,9 @@ const answerBlocks = computed(() => {
   }
 })
 
+/** A runway pair or obstacle of this flight does not fit; the fuel maximum says that it ignores runways. */
+const runwayFails = computed(() => answerBlocks.value.runways.some((block) => block.rows.some((row) => row.state === 'failing' || row.state === 'statement-failing')))
+
 /**
  * Takeoff & landing ends with the runway rows of the Summary. Their notes name runway and wind component only: temperature and
  * surface are entered right there. Caption lines that restate the entered conditions or the masses are left to the Briefing
@@ -2408,7 +2411,7 @@ function onStartDemo(): void {
         <h2 class="prep-card__title">{{ energySectionTitle }}</h2>
       </div>
       <ElectricEnergyCard v-if="isElectric" :planning="electricPlanning" />
-      <FuelEnduranceCard v-else :planning="fuelPlanning">
+      <FuelEnduranceCard v-else :planning="fuelPlanning" :runway-fails="runwayFails">
         <template #answer><AnswerLine :blocks="answerBlocks.fuel" /></template>
       </FuelEnduranceCard>
     </section>

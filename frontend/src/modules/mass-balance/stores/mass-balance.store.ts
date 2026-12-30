@@ -128,9 +128,110 @@ export function stationPayload(s: StationInput): StationPayload {
   }
 }
 
+/**
+ * The calculation input for the given stations: every quantity normalized to SI. A tank of an
+ * unknown fuel type adds its warning to `fuelFallbackNotes`.
+ */
+function assembleMathInput(
+  { aircraft, catDef, envelope }: { aircraft: AircraftContext; catDef: CategoryDefinition; envelope: EnvelopePoint[] },
+  activeReport: { basicEmptyMass: number; emptyCg: number },
+  stations: readonly StationInput[],
+  fuelFallbackNotes: Notification[] = [],
+): MathCoreInput {
+  const { massUnit: profileMassUnit, armUnit } = parseSourceUnit(aircraft.sourceUnit)!
+
+  // Normalize an armLookup table (mass/volume axis → kg via the station's
+  // unit; moment → kg·m via the profile sourceUnit mass × length).
+  const normalizeArmLookup = (
+    entries: { massOrVolume: number; moment: number }[],
+    massToKg: (v: number) => number,
+  ) =>
+    entries.map((e) => ({
+      massOrVolume: massToKg(e.massOrVolume),
+      moment: normalizeMomentToSI(e.moment, profileMassUnit, armUnit),
+    }))
+
+  return {
+    stations: stations
+      .filter((s) => {
+        const def = aircraft.loadPoints[s.index]
+        return def && def.fuelTank === null
+      })
+      .map((s) => {
+        const def = aircraft.loadPoints[s.index]!
+        const massUnit = (def.unit || profileMassUnit) as MassUnit
+        return {
+          index: s.index,
+          mass: normalizeMassToKg(s.weight, massUnit),
+          arm: def.arm !== null ? normalizeArmToM(def.arm, armUnit) : null,
+          armLookup: normalizeArmLookup(def.armLookup, (v) => normalizeMassToKg(v, massUnit)),
+        }
+      }),
+    basicEmptyMass: normalizeMassToKg(activeReport.basicEmptyMass, profileMassUnit),
+    emptyCenterOfGravity: normalizeArmToM(activeReport.emptyCg, armUnit),
+    maxTakeoffMass: normalizeMassToKg(catDef.maxTakeoffMass, profileMassUnit),
+    maxZeroFuelMass:
+      catDef.maxZeroFuelMass !== null
+        ? normalizeMassToKg(catDef.maxZeroFuelMass, profileMassUnit)
+        : null,
+    envelope,
+    graphType: catDef.graphType,
+    fuelStations: stations
+      .filter((_s) => {
+        const def = aircraft.loadPoints[_s.index]
+        return def && def.fuelTank !== null
+      })
+      .map((s) => {
+        const def = aircraft.loadPoints[s.index]!
+        const ft = def.fuelTank!
+        // Fuel tanks may be expressed in volume (L, USG, IMPgal) or mass
+        // (kg, lb). normalizeFuelQuantityToKg converts either into kg using
+        // the density of the tank's first permissible fuel type — a volume
+        // input must go through fuel-density conversion, not through the
+        // mass-only normalizeMassToKg which silently treats 'L' as 'kg'
+        // (H-002 — fuel unit confusion).
+        const rawUnit = def.unit || profileMassUnit
+        const fuelUnit = isFuelQuantityUnit(rawUnit) ? rawUnit : (profileMassUnit as MassUnit)
+        const permissible = ft.permissibleFuelTypes
+
+        // Fail-closed: if the tank's first permissible fuel type is not
+        // canonical, the density used would be the silent fallback. Warn.
+        const primaryFuel = permissible[0]
+        if (primaryFuel === undefined || !isKnownFuelType(primaryFuel)) {
+          fuelFallbackNotes.push({
+            id: 'WARN-FE-002',
+            severity: 'WARNING',
+            ...(primaryFuel ? keyed('notif.mb.unknownFuelNamed', { fuel: primaryFuel }) : keyed('notif.mb.unknownFuel')),
+            context: 'FuelEndurance.Density',
+            persistent: false,
+            dismissible: true,
+          })
+        }
+
+        return {
+          index: s.index,
+          mass: normalizeFuelQuantityToKg(s.weight, fuelUnit, permissible),
+          arm: def.arm !== null ? normalizeArmToM(def.arm, armUnit) : null,
+          armLookup: normalizeArmLookup(def.armLookup, (v) =>
+            normalizeFuelQuantityToKg(v, fuelUnit, permissible),
+          ),
+          unusableFuel: normalizeFuelQuantityToKg(ft.unusableFuel, fuelUnit, permissible),
+          burnSequences: ft.burnSequences,
+        }
+      }),
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Store
 // ---------------------------------------------------------------------------
+
+export interface FuelRangeBase {
+  input: MathCoreInput
+  maxRampMassKg: number | null
+  maxLandingMassKg: number | null
+  overloadedStation: number | null
+}
 
 interface DemoOriginal {
   activeCategory: string | null
@@ -244,6 +345,34 @@ export const useMassBalanceStore = defineStore('massBalance', {
         const tank = this.taxiBurn.find((t) => t.index === station.index)
         return tank ? { ...station, weight: tank.quantity } : station
       })
+    },
+
+    /**
+     * What the search for the possible tank loads starts from: the calculation input of the current
+     * loading with empty tanks, and the limits outside it. Null without a complete loading; the
+     * entered tank loads are not needed for it.
+     */
+    fuelRangeBase(): FuelRangeBase | null {
+      const catDef = this.activeCategoryDef
+      if (!this.aircraft || !catDef || sourceUnitProblem(this.aircraft.sourceUnit)) return null
+      const selection = selectActiveWeighingReport(this.aircraft.weighingReports, new Date().toISOString().slice(0, 10))
+      if (selection.status !== 'active') return null
+      const points = this.aircraft.loadPoints
+      const loads = this.availableStations.filter((s) => !points[s.index]?.fuelTank)
+      // A required seat at zero is not yet a loading: it would leave that weight free for fuel.
+      if (loads.some((s) => !Number.isFinite(s.weight) || (s.weight === 0 && requiresOccupancy(points[s.index]!)))) return null
+      const { massUnit } = parseSourceUnit(this.aircraft.sourceUnit)!
+      const limitKg = (value: number | null | undefined) => (value != null ? normalizeMassToKg(value, massUnit) : null)
+      const emptied = this.availableStations.map((s) => ({ ...s, weight: points[s.index]?.fuelTank?.unusableFuel ?? s.weight }))
+      return {
+        input: assembleMathInput({ aircraft: this.aircraft, catDef, envelope: this.activeEnvelopeSI }, selection.report, emptied),
+        maxRampMassKg: limitKg(catDef.maxRampMass),
+        maxLandingMassKg: limitKg(catDef.maxLandingMass),
+        overloadedStation: loads.find((s) => {
+          const limit = points[s.index]!.operationalLimit
+          return limit != null && s.weight > limit
+        })?.index ?? null,
+      }
     },
 
     /** Stations filtered by the active category's allowable load points. */
@@ -704,7 +833,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
       // hardcoded to metres: an imperial profile with
       // arms in inches would otherwise yield a wrong CG and a false in-envelope
       // verdict (H-005 / H-006 class defect).
-      const { massUnit: profileMassUnit, armUnit } = parseSourceUnit(this.aircraft!.sourceUnit)!
+      const { massUnit: profileMassUnit } = parseSourceUnit(this.aircraft!.sourceUnit)!
 
       // Fail-closed on an unrecognized fuel type: surface a WARNING instead of
       // silently substituting the conservative fallback density. Collected here
@@ -737,86 +866,7 @@ export const useMassBalanceStore = defineStore('massBalance', {
         return
       }
 
-      // Normalize an armLookup table (mass/volume axis → kg via the station's
-      // unit; moment → kg·m via the profile sourceUnit mass × length).
-      const normalizeArmLookup = (
-        entries: { massOrVolume: number; moment: number }[],
-        massToKg: (v: number) => number,
-      ) =>
-        entries.map((e) => ({
-          massOrVolume: massToKg(e.massOrVolume),
-          moment: normalizeMomentToSI(e.moment, profileMassUnit, armUnit),
-        }))
-
-      const input: MathCoreInput = {
-        stations: this.availableStations
-          .filter((s) => {
-            const def = this.aircraft!.loadPoints[s.index]
-            return def && def.fuelTank === null
-          })
-          .map((s) => {
-            const def = this.aircraft!.loadPoints[s.index]!
-            const massUnit = (def.unit || profileMassUnit) as MassUnit
-            return {
-              index: s.index,
-              mass: normalizeMassToKg(s.weight, massUnit),
-              arm: def.arm !== null ? normalizeArmToM(def.arm, armUnit) : null,
-              armLookup: normalizeArmLookup(def.armLookup, (v) => normalizeMassToKg(v, massUnit)),
-            }
-          }),
-        basicEmptyMass: normalizeMassToKg(activeReport.basicEmptyMass, profileMassUnit),
-        emptyCenterOfGravity: normalizeArmToM(activeReport.emptyCg, armUnit),
-        maxTakeoffMass: normalizeMassToKg(catDef.maxTakeoffMass, profileMassUnit),
-        maxZeroFuelMass:
-          catDef.maxZeroFuelMass !== null
-            ? normalizeMassToKg(catDef.maxZeroFuelMass, profileMassUnit)
-            : null,
-        envelope: this.activeEnvelopeSI,
-        graphType: catDef.graphType,
-        fuelStations: this.availableStations
-          .filter((_s) => {
-            const def = this.aircraft!.loadPoints[_s.index]
-            return def && def.fuelTank !== null
-          })
-          .map((s) => {
-            const def = this.aircraft!.loadPoints[s.index]!
-            const ft = def.fuelTank!
-            // Fuel tanks may be expressed in volume (L, USG, IMPgal) or mass
-            // (kg, lb). normalizeFuelQuantityToKg converts either into kg using
-            // the density of the tank's first permissible fuel type — a volume
-            // input must go through fuel-density conversion, not through the
-            // mass-only normalizeMassToKg which silently treats 'L' as 'kg'
-            // (H-002 — fuel unit confusion).
-            const rawUnit = def.unit || profileMassUnit
-            const fuelUnit = isFuelQuantityUnit(rawUnit) ? rawUnit : (profileMassUnit as MassUnit)
-            const permissible = ft.permissibleFuelTypes
-
-            // Fail-closed: if the tank's first permissible fuel type is not
-            // canonical, the density used would be the silent fallback. Warn.
-            const primaryFuel = permissible[0]
-            if (primaryFuel === undefined || !isKnownFuelType(primaryFuel)) {
-              fuelFallbackNotes.push({
-                id: 'WARN-FE-002',
-                severity: 'WARNING',
-                ...(primaryFuel ? keyed('notif.mb.unknownFuelNamed', { fuel: primaryFuel }) : keyed('notif.mb.unknownFuel')),
-                context: 'FuelEndurance.Density',
-                persistent: false,
-                dismissible: true,
-              })
-            }
-
-            return {
-              index: s.index,
-              mass: normalizeFuelQuantityToKg(s.weight, fuelUnit, permissible),
-              arm: def.arm !== null ? normalizeArmToM(def.arm, armUnit) : null,
-              armLookup: normalizeArmLookup(def.armLookup, (v) =>
-                normalizeFuelQuantityToKg(v, fuelUnit, permissible),
-              ),
-              unusableFuel: normalizeFuelQuantityToKg(ft.unusableFuel, fuelUnit, permissible),
-              burnSequences: ft.burnSequences,
-            }
-          }),
-      }
+      const input = assembleMathInput({ aircraft: this.aircraft, catDef, envelope: this.activeEnvelopeSI }, activeReport, this.availableStations, fuelFallbackNotes)
 
       let result: MathCoreResult
       try {

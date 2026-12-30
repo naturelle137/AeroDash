@@ -324,6 +324,8 @@ export function useFuelPlanning() {
   const plannedAlternateKg = computed(() => flightPlan.alternateRef
     ? alternateFuel({ minutes: flightPlan.alternateMinutes, fuel: flightPlan.alternateFuel, unit: flightPlan.alternateFuelUnit })?.kg ?? null
     : undefined)
+  /** Everything the plan needs, the alternate included; null while a part is missing. */
+  const requiredKg = computed(() => need.value && plannedAlternateKg.value !== null ? need.value.requiredKg + (plannedAlternateKg.value ?? 0) : null)
   /** Every entered part against the usable fuel; the margin only once all parts are known. */
   const comparison = computed(() => {
     if (!fuel.value.ok || !method.value) return null
@@ -332,10 +334,9 @@ export function useFuelPlanning() {
     const reserved = reserveAddend.value
     const added = extraAddend.value
     const knownKg = (taxiKg.value ?? 0) + (tripKg ?? 0) + (reserved.status === 'ok' ? reserved.kg : 0) + (added.status === 'ok' ? added.kg : 0) + (plannedAlternateKg.value ?? 0)
-    const requiredKg = need.value && plannedAlternateKg.value !== null ? need.value.requiredKg + (plannedAlternateKg.value ?? 0) : null
     return {
-      requiredKg,
-      marginKg: requiredKg === null ? null : usableKg - requiredKg,
+      requiredKg: requiredKg.value,
+      marginKg: requiredKg.value === null ? null : usableKg - requiredKg.value,
       /** The parts known so far already exceed the fuel, whatever the missing ones are. */
       short: knownKg > usableKg,
       reserveShortfall: reserved.status === 'ok' && reserved.kg > usableKg,
@@ -595,6 +596,7 @@ export function useFuelPlanning() {
     arrival,
     arrivalCg,
     tripArrivalPoint,
+    requiredKg,
     pathAssessment,
     arrivalCgDisplay,
     volumeText,

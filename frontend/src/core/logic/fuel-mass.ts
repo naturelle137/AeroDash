@@ -23,6 +23,9 @@ import { IMP_GAL_TO_L, LB_TO_KG, US_GAL_TO_L } from './unit-conversion-constants
 /** Unit strings accepted for a fuel-tank station. Superset of VolumeUnit + MassUnit. */
 export type FuelQuantityUnit = 'kg' | 'lb' | 'L' | 'USG' | 'IMPgal' | 'gal'
 
+/** The step a tank load is stated in, per unit. */
+export const FUEL_ENTRY_STEPS: Record<FuelQuantityUnit, number> = { kg: 1, lb: 1, L: 1, USG: 0.1, IMPgal: 0.1, gal: 0.1 }
+
 /**
  * Return true if the given unit string is a recognised fuel-tank unit.
  * 'gal' is treated as a US gallon alias (matches the existing VolumeUnit).
