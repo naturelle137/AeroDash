@@ -73,6 +73,19 @@ describe('ManualRunwayPanel in Flight Prep', () => {
     view.unmount()
     expect(useManualRunwayStore().current?.record.runway.aerodrome).toBe('TEST')
   })
+  it('stores a valid entry when the page is left before the pause ends', async () => {
+    vi.useFakeTimers()
+    const view = mount(ManualRunwayPanel, { props: { compact: true } })
+    await fill(view)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(localStorage.getItem(MANUAL_RUNWAY_STORAGE_KEY)).toContain('TEST')
+    view.unmount()
+  })
+  it('stops listening for the page being left once Flight Prep is closed', () => {
+    const removed = vi.spyOn(window, 'removeEventListener')
+    mount(ManualRunwayPanel, { props: { compact: true } }).unmount()
+    expect(removed).toHaveBeenCalledWith('pagehide', expect.any(Function))
+  })
   it('names the missing value at its field instead of saving an incomplete entry', async () => {
     vi.useFakeTimers()
     const view = mount(ManualRunwayPanel, { props: { compact: true } })
