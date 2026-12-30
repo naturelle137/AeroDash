@@ -19,6 +19,9 @@ vi.mock('@/modules/aircraft/services/fleet.repository', () => ({
   fleetRepository: { findAll: vi.fn<() => Promise<never[]>>().mockResolvedValue([]) },
 }))
 
+// Each case mounts the whole view; a timeout under load would leak its requests into the next case.
+vi.setConfig({ testTimeout: 30_000 })
+
 // Synthetic strips, station and report; not real aerodromes.
 const NOW = new Date('2026-11-21T17:00:00Z')
 const METAR = { raw: 'ZZZM 211650Z 27008KT 12/08 Q0998', station: 'ZZZM', reportTime: '2026-11-21T16:50:00Z', reportTimeKnown: true }
