@@ -185,7 +185,7 @@ jobs:
   e2e:
     name: E2E Tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     needs: [build]
     steps:
       - name: Checkout

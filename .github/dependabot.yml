@@ -136,9 +136,10 @@ updates:
       - ci
     commit-message:
       prefix: 'chore(repo)'
+    # GitHub Actions supports only default-days. A semver-* key here invalidates
+    # the whole file and Dependabot keeps running the last accepted version.
     cooldown:
       default-days: 7
-      semver-major-days: 14
     groups:
       github-actions-all:
         patterns:
