@@ -44,6 +44,7 @@ export const ENFORCED_PERFORMANCE = [
   'modules/performance/components/FlightPrepPerformance.vue',
   'modules/performance/components/PerformanceStepPanel.vue',
   'modules/performance/components/ManualWindComponentPanel.vue',
+  'modules/performance/components/LegWindLimits.vue',
   'modules/performance/components/CorrectionSourcePanel.vue',
   'modules/performance/components/PerformanceTableBounds.vue',
   'modules/performance/components/PressureAltitudeFieldset.vue',

@@ -2,7 +2,7 @@ import { derivePressureAltitude } from '@/core/logic/pressure-altitude'
 import { normalizeManualRunway, type ManualRunwayRecord } from '@/core/logic/manual-runway'
 import { temperatureC } from '@/core/logic/temperature'
 import type { TemperatureUnit } from '@/core/domain/units'
-import { correctionWindComponents, runwayWindReferences, type OtherWind, type WindReference } from '@/core/logic/wind-components'
+import { correctionWindComponents, runwayWindReferences, type OtherWind, type WindComponentInput, type WindReference } from '@/core/logic/wind-components'
 import { parseLookupNumber } from './poh-inspection'
 import type { AvailableDistancesM } from './corrected-distances'
 import { formatNumber as formatLocalised, translate } from '@/shared/i18n/translate'
@@ -13,6 +13,8 @@ export type LegWeather = {
   temperature: string
   temperatureUnit: TemperatureUnit
   wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string; directionRange?: string }
+  /** Set while the gust is the retrieved one. */
+  gustRetrieved?: boolean
   /** Reference of the wind direction: true for retrieved wind, else the pilot's choice for this aerodrome. */
   windReference: WindReference
   otherWinds?: readonly OtherWind[]
@@ -25,6 +27,9 @@ export type DestinationLeg = {
   pressureAltitude: { status: 'ready'; ft: number; basis: string } | { status: 'missing'; message: string }
   temperature: { status: 'ready'; c: number; text: string } | { status: 'missing'; message: string }
   wind: ReturnType<typeof correctionWindComponents>
+  /** The entry the components come from, compared with the aircraft's wind limits. */
+  windInput: WindComponentInput
+  gustSource: 'pilot' | 'retrieved'
 }
 
 export const legPlace = (record: ManualRunwayRecord): string => `${record.runway.aerodrome} ${record.runway.designator}`
@@ -53,6 +58,6 @@ export function resolveDestinationLeg(record: ManualRunwayRecord, weather: LegWe
   const temperature: DestinationLeg['temperature'] = entered === null
     ? { status: 'missing', message: weather.temperature.trim() ? translate('perf.leg.tempNotUsable', { place }) : translate(name === 'destination' ? 'perf.leg.enterTemp' : 'perf.leg.enterTempAlternate', { place }) }
     : { status: 'ready', c: temperatureC(entered, weather.temperatureUnit), text: `${weather.temperature.trim()} ${weather.temperatureUnit}` }
-  const wind = correctionWindComponents({ ...weather.wind, runwayHeading: runway.heading === undefined ? '' : String(runway.heading), ...runwayWindReferences(runway), windReference: weather.windReference, otherWinds: weather.otherWinds })
-  return { record, place, pressureAltitude, temperature, wind }
+  const windInput: WindComponentInput = { ...weather.wind, runwayHeading: runway.heading === undefined ? '' : String(runway.heading), ...runwayWindReferences(runway), windReference: weather.windReference, otherWinds: weather.otherWinds }
+  return { record, place, pressureAltitude, temperature, wind: correctionWindComponents(windInput), windInput, gustSource: weather.gustRetrieved ? 'retrieved' : 'pilot' }
 }
