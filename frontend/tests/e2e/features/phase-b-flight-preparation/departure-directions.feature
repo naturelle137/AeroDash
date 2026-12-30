@@ -89,7 +89,7 @@ Feature: A takeoff pair for each runway direction of the departure
     When the pilot types slope "1" without its direction
     And the pilot follows the missing takeoff roll
     Then the runway form refuses to leave the typed runway "05"
-    And the departure directions are captured as "slope-refused-<width>"
+    And the refusal is captured as "slope-refused-<width>"
 
     Examples:
       | width |

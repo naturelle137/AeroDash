@@ -103,3 +103,9 @@ Then('the runway form refuses to leave the typed runway {string}', async ({ page
   await expect(page.locator('#manual-runway-notice')).toContainText('Save or discard')
   await expect(page.locator('#manual-runway-designator')).toHaveValue(designator)
 })
+
+Then('the refusal is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  const path = $testInfo.outputPath(`${name}.png`)
+  await page.screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach(name, { path, contentType: 'image/png' })
+})
