@@ -54,3 +54,56 @@ Feature: A takeoff pair for each runway direction of the departure
       | width |
       | 1440  |
       | 390   |
+
+  @e2e @REQ-UI-081
+  Scenario Outline: A planned departure without a slope asks for the slope, not for the wind it has
+    When the pilot views Flight Preparation <width> pixels wide
+    And the pilot opens the takeoff direction "18"
+    And the pilot plans with takeoff direction "18"
+    Then the planned takeoff runway is "TEST 18"
+    And the takeoff pairs of the planned runway read "missing: takeoff runway slope"
+    And the departure directions are captured as "slope-missing-<width>"
+    When the pilot follows the missing takeoff roll
+    Then the slope of runway "18" is ready to be entered
+
+    Examples:
+      | width |
+      | 1440  |
+      | 390   |
+
+  @e2e @REQ-UI-081
+  Scenario Outline: Each slope link opens the slope of its own runway while another one is being edited
+    Given the pilot enters destination "EDXB" runway "05" without a slope
+    And the pilot enters destination wind from "050" degrees true at "7" kt with QNH "1013" and "15" °C
+    When the pilot views Flight Preparation <width> pixels wide
+    And the pilot opens the takeoff direction "18"
+    And the pilot plans with takeoff direction "18"
+    And the pilot follows the missing landing roll
+    Then the slope of runway "05" is ready to be entered
+    When the pilot follows the missing landing roll
+    Then the slope of runway "05" is ready to be entered
+    When the pilot follows the missing takeoff roll
+    Then the slope of runway "18" is ready to be entered
+    When the pilot follows the missing landing roll
+    Then the slope of runway "05" is ready to be entered
+    When the pilot types slope "1" without its direction
+    And the pilot follows the missing takeoff roll
+    Then the runway form refuses to leave the typed runway "05"
+    And the refusal is captured as "slope-refused-<width>"
+
+    Examples:
+      | width |
+      | 1440  |
+      | 390   |
+
+  @e2e @REQ-UI-081
+  Scenario: A departure slope entered after visiting the destination link is stored on the departure runway
+    Given the pilot enters destination "EDXB" runway "05" without a slope
+    And the pilot enters destination wind from "050" degrees true at "7" kt with QNH "1013" and "15" °C
+    When the pilot opens the takeoff direction "18"
+    And the pilot plans with takeoff direction "18"
+    And the pilot follows the missing landing roll
+    And the pilot follows the missing takeoff roll
+    And the pilot enters slope "1" uphill for the runway in the form
+    Then the takeoff pairs of the planned runway are calculated
+    And the landing pairs read "missing: landing runway slope"

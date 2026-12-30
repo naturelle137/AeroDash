@@ -79,3 +79,42 @@ Then('the departure directions are captured as {string}', async ({ page, $testIn
   await view(page).screenshot({ path, animations: 'disabled' })
   await $testInfo.attach(name, { path, contentType: 'image/png' })
 })
+
+Then('the takeoff pairs of the planned runway read {string}', async ({ page }, text: string) => {
+  for (const id of ['tor', 'tod']) await expect(view(page).getByTestId(`decision-row-runway-${id}`)).toContainText(text)
+})
+
+When('the pilot follows the missing takeoff roll', async ({ page }) => {
+  await view(page).getByTestId('decision-row-runway-tor').getByRole('link').click()
+})
+
+Then('the slope of runway {string} is ready to be entered', async ({ page }, designator: string) => {
+  await expect(page.locator('#manual-runway-slope')).toBeFocused()
+  await expect(page.locator('#manual-runway-slope')).toHaveValue('')
+  await expect(page.locator('#manual-runway-designator')).toHaveValue(designator)
+})
+
+When('the pilot types slope {string} without its direction', async ({ page }, slope: string) => {
+  await page.locator('#manual-runway-slope').fill(slope)
+})
+
+Then('the runway form refuses to leave the typed runway {string}', async ({ page }, designator: string) => {
+  await expect(page.locator('#manual-runway-notice')).toBeInViewport()
+  await expect(page.locator('#manual-runway-notice')).toContainText('Save or discard')
+  await expect(page.locator('#manual-runway-designator')).toHaveValue(designator)
+})
+
+Then('the refusal is captured as {string}', async ({ page, $testInfo }, name: string) => {
+  const path = $testInfo.outputPath(`${name}.png`)
+  await page.screenshot({ path, animations: 'disabled' })
+  await $testInfo.attach(name, { path, contentType: 'image/png' })
+})
+
+When('the pilot enters slope {string} uphill for the runway in the form', async ({ page }, slope: string) => {
+  await page.locator('#manual-runway-slope').fill(slope)
+  await page.locator('#manual-runway-slope-direction').selectOption('up')
+})
+
+Then('the takeoff pairs of the planned runway are calculated', async ({ page }) => {
+  for (const id of ['tor', 'tod']) await expect(view(page).getByTestId(`decision-row-runway-${id}`)).not.toHaveAttribute('data-state', 'missing')
+})
