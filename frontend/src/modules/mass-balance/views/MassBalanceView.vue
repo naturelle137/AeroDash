@@ -1043,6 +1043,36 @@ const decisionBlocks = computed(() => {
       },
     } : {}),
   }]
+  step.otherDepartureTakeoffs.value.forEach((takeoff, i) => {
+    const { record, place, missing, corrected, headwindKt, available } = takeoff
+    const { runway } = record
+    const temperature = step.temperatureResolved.value.value.trim() ? `${step.temperatureResolved.value.value.trim()} ${step.temperatureResolved.value.unit}` : null
+    const factorValue = corrected?.status === 'applied' ? corrected.safetyFactor.split(' ')[0] : null
+    runways.push({
+      id: `takeoff-${i + 2}`,
+      title: t('mb.decision.runwayNamed', { label: place }),
+      takeoffAlternative: runway.designator,
+      missing,
+      caption: [...(takeoff.conditions ? [t('mb.decision.assumes', { op: `${t('mb.decision.opTakeoff')} ${place}`, text: takeoff.conditions })] : []), ...(factorValue ? [t('mb.decision.alternateFactor', { value: factorValue }).replace(/^./, c => c.toUpperCase())] : [])],
+      saved: true,
+      availableM: available,
+      corrected: corrected ? [corrected] : [],
+      entries: {
+        pressureAltitudeReady: step.pa.resolution.value.status === 'ready',
+        temperature: step.temperatureResolved.value.value,
+        headwind: { takeoff: headwindKt === null ? '' : String(headwindKt), landing: '' },
+        slope: { takeoff: runway.slope ? String(runway.slope.percent) : '', landing: '' },
+      },
+      takeoffConditions: legNote(null, headwindKt, temperature, runway),
+      masses: { takeoff: performanceContext.value.takeoff, landing: performanceContext.value.landing },
+      ...(runway.obstacles?.length ? {
+        climb: {
+          obstacles: runway.obstacles, fieldElevation: runway.fieldElevation, profile: performanceContext.value.profile,
+          ...(performanceContext.value.profile ? { profileId: performanceContext.value.profile.id } : {}), conditions: takeoff.climbConditions,
+        },
+      } : {}),
+    })
+  })
   const ctx: DecisionContext = {
     hasAircraft: !!store.aircraft,
     profileId: step.aircraftId.value,
@@ -1099,9 +1129,27 @@ const decisionBlocks = computed(() => {
     arm: resultUnits.preferences.resultArm,
     runwayDistance: resultUnits.preferences.runwayDistance,
     fuel: density?.ok && (enteredUnit === 'L' || enteredUnit === 'USG') ? { unit: enteredUnit, densityKgPerL: density.densityKgPerL } : { unit: enteredUnit === 'lb' ? 'lb' : 'kg' },
-  }), presentation.corrected, Object.fromEntries(landings.map(leg => [leg.id, leg.corrected])))
+  }), presentation.corrected, Object.fromEntries([
+    ...landings.map(leg => [leg.id, leg.corrected] as const),
+    ...step.otherDepartureTakeoffs.value.map((takeoff, i) => [`takeoff-${i + 2}`, takeoff.corrected] as const),
+  ]))
   return hasEstimatedLoad.value ? markEstimatedFuelRows(blocks) : blocks
 })
+/** Plans with another saved direction of the departure: its stored values are used, nothing is typed again. */
+async function planDeparture(id: string): Promise<void> {
+  const record = performanceStep.otherDepartureTakeoffs.value[Number(id.slice('takeoff-'.length)) - 2]?.record
+  if (!record) return
+  flightPlan.selectDeparture(record)
+  const planned = runwayStore.current?.record.runway
+  if (planned?.designator !== record.runway.designator || planned.aerodrome !== record.runway.aerodrome) {
+    runwayChangeFailed.value = true
+    return
+  }
+  runwayChangeFailed.value = false
+  performanceStep.clearDirectionEntries()
+  windInput.value = { ...windInput.value, runwayHeading: '', runwayReference: 'not-stated' }
+}
+const runwayChangeFailed = ref(false)
 const hasEstimatedLoad = computed(() => store.stations.some(s => s.estimated))
 const estimatedStationIndex = computed(() => store.stations.find(s => s.estimated)?.index)
 /** A limit is exceeded but the Load answer shows no takeoff mass, so the results panel states the loading. */
@@ -1149,6 +1197,7 @@ const stepRunwayBlocks = computed(() => {
   const departureRunway = runwayStore.current?.record.runway
   const destination = performanceStep.destinationLeg.value
   const stepNotes = (block: DisplayBlock): DisplayBlock['groupNotes'] => {
+    if (block.alternative) return block.groupNotes
     if (block.id !== 'runway') {
       const wind = legNote(null, landings[block.id]?.headwindKt ?? null, null, undefined)
       return wind ? { ld: wind } : undefined
@@ -1167,7 +1216,7 @@ const stepRunwayBlocks = computed(() => {
   }
   const blocks = answerBlocks.value.runways.map(block => ({ ...block, groupNotes: stepNotes(block), caption: block.id === 'runway' ? departure(block) : block.caption }))
   const named = new Set(blocks.find(block => block.id === 'runway')?.caption.flatMap(line => line.split(/, | · /)))
-  return blocks.map(block => (block.id === 'runway' ? block : { ...block, caption: landingNotes(block.id, named) }))
+  return blocks.map(block => (block.id === 'runway' || block.alternative ? block : { ...block, caption: landingNotes(block.id, named) }))
 })
 
 /** A pair withheld for a correction the aircraft profile lacks is no open input of this flight. */
@@ -1191,7 +1240,8 @@ const flightComplete = computed(() => {
     && row.input.label === 'mass within the envelope range'
   const withheldByLoad = (block: DisplayBlock, row: DisplayRow) =>
     overLimit && (row.id === 'burn-path' || cgWithheldByMass(row) || (row.state === 'missing' && row.input.label === WITHIN_LIMITS) || (block.id !== 'load' && block.id !== 'fuel'))
-  return !!store.aircraft && blocks.length > 0 && blocks.every(block => block.rows.every(row =>
+  // An input another departure direction lacks does not keep the flight from opening on the answers.
+  return !!store.aircraft && blocks.length > 0 && blocks.every(block => !!block.alternative || block.rows.every(row =>
     row.state !== 'missing' || lacksProfileCorrection(block, row) || withheldByLoad(block, row)))
 })
 watch(flightComplete, async (complete) => {
@@ -1676,7 +1726,7 @@ const printSource = computed(() => {
     pressureBasis: step.pa.effectiveMethod.value === 'direct' ? t('bp.pressureUsed', { value: localDecimal(step.pa.direct.value) || t('bp.notEntered'), unit: step.pa.directUnit.value }) : '',
     fuelMethod: fuelPlanning.method.value === 'duration' ? t('bp.fuel.methodDuration') : fuelPlanning.method.value === 'direct' ? t('bp.fuel.methodDirect') : t('bp.fuel.methodNone'),
     aircraftSource: [store.aircraft?.registration ?? t('bp.aircraftProfile'), ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
-  return { ...mbSource.value, appendix, decision: decisionBlocks.value, resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
+  return { ...mbSource.value, appendix, decision: decisionBlocks.value.filter(block => !block.alternative), resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: windResult, gustSource },
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
@@ -2446,7 +2496,8 @@ function onStartDemo(): void {
       </div>
       <p v-if="unavailableAssessments.includes('Wind limits')" data-testid="wind-limits-unavailable">{{ t('mb.performance.windLimitsUnavailable') }}</p>
       <FlightPrepPerformance v-model:wind="windInput" :step="performanceStep" :context="performanceContext" @wind-compared="windCompared = $event" />
-      <AnswerLine :blocks="stepRunwayBlocks" />
+      <p v-if="runwayChangeFailed" role="alert">{{ t('mbp.decision.other.failed') }}</p>
+      <AnswerLine :blocks="stepRunwayBlocks" :typed="performanceStep.takeoffTyped.value" @plan="planDeparture" />
     </section>
 
     <section v-if="store.aircraft" id="prep-card-summary" class="prep-card prep-card--summary" aria-labelledby="prep-summary-title">
@@ -2456,7 +2507,8 @@ function onStartDemo(): void {
         <button type="button" class="prep-card__action" data-testid="edit-flight" @click="editFlight">{{ t('mb.summary.editFlight') }}</button>
       </div>
       <p v-if="hasEstimatedLoad" class="estimate-note" data-testid="estimated-fuel-note">{{ t('mbp.return.estimateNote') }} <a :href="`#station-${estimatedStationIndex}`">{{ t('mbp.return.fuelLink') }}</a></p>
-      <DecisionView :blocks="decisionBlocks" />
+      <p v-if="runwayChangeFailed" role="alert">{{ t('mbp.decision.other.failed') }}</p>
+      <DecisionView :blocks="decisionBlocks" :typed="performanceStep.takeoffTyped.value" @plan="planDeparture" />
       <ReturnFlightPanel
         :offered="returnFlight.offered.value"
         :blocker="returnFlight.blocker.value"

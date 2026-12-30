@@ -65,6 +65,10 @@ export interface RunwayContext {
   readonly title: string
   readonly caption: readonly string[]
   readonly saved: boolean
+  /** Designator of a departure direction other than the planned one: its block answers the takeoff only. */
+  readonly takeoffAlternative?: string
+  /** The one input such a direction lacks beyond those every direction shares. */
+  readonly missing?: MissingInput | null
   /** The runway value Flight Prep still needs while no runway is stored; the first one in form order. */
   readonly draftMissing?: MissingInput | null
   readonly availableM: { readonly tora: number; readonly lda: number; readonly toda?: number } | null
@@ -282,6 +286,7 @@ function operationMissing(run: RunwayContext, operation: Operation, withheld: Mi
   if (mass.status !== 'ready') return withheld ?? input(operation === 'takeoff' ? 'loading' : 'trip fuel', operation === 'takeoff' ? MB : FUEL)
   if (!run.entries.pressureAltitudeReady) return input('pressure altitude', PERFORMANCE)
   if (!run.entries.temperature.trim()) return input('temperature', PERFORMANCE)
+  if (run.missing) return run.missing
   const variation = run.missingVariation?.[operation]
   if (variation && !run.entries.headwind[operation].trim()) return { label: `magnetic variation of ${variation.aerodrome}`, anchor: 'manual-runway-variation', ...(variation.runway ? { runway: variation.runway } : {}) }
   if (!run.entries.headwind[operation].trim()) return input(`${name} wind component`, `performance-${operation}-headwind`)
@@ -347,6 +352,7 @@ function runwayInput(run: RunwayContext, ctx: DecisionContext): RunwayInput {
   return {
     id: run.id,
     title: run.title,
+    ...(run.takeoffAlternative !== undefined ? { takeoffAlternative: run.takeoffAlternative } : {}),
     caption: [...run.caption, ...runwayNotes(run)],
     ...(run.takeoffConditions ? { takeoffConditions: run.takeoffConditions } : {}),
     ...(run.landingConditions ? { landingConditions: run.landingConditions } : {}),

@@ -597,6 +597,16 @@ If an alternate input is missing, then the system shall name it as missing at th
 
 **Status:** Implemented. The Mass & Balance landing-mass row keeps the heavier destination arrival mass. A result outside the POH table range is withheld at the alternate. Tests: `frontend/src/modules/performance/composables/performance-step.alternate.spec.ts`, `frontend/src/modules/performance/services/flight-prep-masses.spec.ts`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`, `frontend/tests/offline-production/alternate-landing.spec.ts`.
 
+### REQ-PF-111: Takeoff on every saved departure direction
+
+While the departure has more than one saved runway direction, the system shall calculate takeoff roll and takeoff distance to 50 ft for each direction that is not planned, with the departure's wind entry, temperature, pressure altitude and takeoff mass, that runway's heading, declared slope, surface, distances and obstacles, and the same corrections and safety factor as the planned direction, and shall leave the planned direction's results unchanged.
+
+The system shall apply a typed headwind component, runway slope, runway heading and correction factor or addend to the planned direction only.
+
+If an input of one direction is missing, then the system shall name it for that direction only.
+
+**Status:** Implemented. A result outside the POH table range follows the planned direction's acknowledgment. Tests: `frontend/src/modules/performance/composables/performance-step.departure.spec.ts`, `frontend/src/modules/mass-balance/services/decision-view-input.spec.ts`.
+
 ### REQ-PF-104: Profile climb table and climb speed
 
 Where the aircraft profile states a POH climb table (rate of climb by pressure altitude and temperature, optionally mass) with its page or section reference and a POH climb speed (IAS or CAS), the system shall verify them with the profile, return the profile to Draft on edit and round-trip them in the exchange file.
