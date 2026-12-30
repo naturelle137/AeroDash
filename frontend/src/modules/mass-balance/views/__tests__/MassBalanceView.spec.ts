@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -9,6 +10,7 @@ import { OCCUPANT_PRESET_MASSES_KG, OCCUPANT_PRESET_MASSES_LB } from '@/modules/
 import { useMassBalanceStore } from '@/modules/mass-balance/stores/mass-balance.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
+import { useFlightPlanStore } from '@/modules/flight-plan/stores/flight-plan.store'
 import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
 import type {
   AircraftContext,
@@ -416,6 +418,11 @@ describe('MassBalanceView integration', () => {
       Object.assign(runway.draft, { icao: 'TEST', designator: '27', heading: '270', headingReference: 'true', variation: '0', variationDirection: 'E', tora: '1000', lda: '900', fieldElevation: '0', surfaceType: 'paved', surfaceCondition: 'dry' })
       expect(runway.save()).toBe(true)
       await enter(wrapper, { 'runway-heading': '270', direction: '270', speed: '10' })
+      // A flight to another aerodrome stays listed while that wind is not compared.
+      expect(summaryOf(wrapper).text()).toMatch(unavailable)
+      expect(summaryOf(wrapper).text()).toContain('Wind limits not checked: runway not selected.')
+      useFlightPlanStore().local = true
+      await nextTick()
       expect(summaryOf(wrapper).text()).not.toMatch(unavailable)
       await enter(wrapper, { speed: '40' })
       // The assessment settles asynchronously; wait for the observable state instead of one tick (flaky under CI load).

@@ -95,6 +95,7 @@ import { parseDecimalNumber } from '@/core/logic/decimal-text'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
 import NewPreparationAction from '@/shared/components/NewPreparationAction.vue'
+import { assessLegWindLimits } from '@/core/logic/wind-limits'
 import { computeWindComponents, correctionWindComponents, runwayWindReferences, type WindComponentInput } from '@/core/logic/wind-components'
 import FlightPrepPerformance from '@/modules/performance/components/FlightPrepPerformance.vue'
 import { usePerformanceStep, type PerformanceStepContext } from '@/modules/performance/composables/performance-step'
@@ -851,7 +852,8 @@ const unavailableAssessments = computed(() => [
   ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? [translate('mb.card.mb', undefined, 'en')] : []),
   ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [translate(isElectric.value ? 'mb.card.energy' : 'mb.card.fuel', undefined, 'en')] : []),
   ...performanceStep.presentation.value.groups.filter(group => group.status !== 'success').map(group => `${group.title} performance`),
-  ...(performanceContext.value.profile?.windLimits?.length && !windCompared.value ? ['Wind limits'] : []),
+  ...(performanceContext.value.profile?.windLimits?.length && (!windCompared.value
+    || performanceStep.windLimitLegs.value.some(leg => assessLegWindLimits(leg, performanceContext.value.profile?.windLimits).notChecked)) ? ['Wind limits'] : []),
 ])
 const draftStore = useFlightPrepDraftStore()
 const flightPrepDraft = useFlightPrepDraft(fuelPlanning, performanceStep, electricPlanning)
@@ -1729,6 +1731,7 @@ const printSource = computed(() => {
     aircraftSource: [store.aircraft?.registration ?? t('bp.aircraftProfile'), ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
   return { ...mbSource.value, appendix, decision: decisionBlocks.value.filter(block => !block.alternative), resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: windResult, gustSource },
+    legWinds: performanceStep.windLimitLegs.value,
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
     weather: [
