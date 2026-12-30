@@ -343,14 +343,29 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
     return true
   }
 
+  /** The draft as a library edit opened it, to tell an untouched form from typed changes. */
+  let openedDraft = ''
+  /** Puts this saved runway into the form; false when the form cannot take it without dropping what is typed there. */
   function editLibrary(record: ManualRunwayRecord): boolean {
-    if (massBalance.isDemoActive || oppositeOf.value || editingLibrary.value || hasUnsavedChanges.value || (!saved.value && hasManualRunwayDraftContent(draft))) {
+    const held = editingLibrary.value ?? (enteringLeg.value || oppositeOf.value ? null : saved.value)
+    if (held && sameManualRunway(held.runway, record.runway)) return true
+    const refuse = () => {
       notice.value = 'Save or discard the current runway edits before editing another runway.'
       return false
     }
+    if (massBalance.isDemoActive || oppositeOf.value) return refuse()
+    if (editingLibrary.value) {
+      if (JSON.stringify(draft) !== openedDraft) return refuse()
+      cancelLibraryEdit()
+    } else if (enteringLeg.value) {
+      if (hasManualRunwayDraftContent(draft)) return refuse()
+      cancelEntry()
+    }
+    if (hasUnsavedChanges.value || (!saved.value && hasManualRunwayDraftContent(draft))) return refuse()
     if (saved.value && sameManualRunway(saved.value.runway, record.runway)) return true
     editingLibrary.value = record
     fill(draftFromManualRunway(record.runway))
+    openedDraft = JSON.stringify(draft)
     notice.value = null
     return true
   }
