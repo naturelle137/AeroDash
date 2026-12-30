@@ -175,6 +175,12 @@ describe('buildDecisionViewInput', () => {
     const [away] = buildDecisionViewInput(context({ runways: [runway({ ...noSlope, landingRunway: destination })] })).runways
     expect(own!.landingRoll).toMatchObject({ input: { label: 'landing runway slope', anchor: 'manual-runway-slope' } })
     expect((own!.landingRoll as { input: MissingInput }).input.runway).toBeUndefined()
+    const departure = { runway: { designator: '09' } } as ManualRunwayRecord
+    const [planned] = buildDecisionViewInput(context({ runways: [runway({ ...noSlope, departureRunway: departure, landingRunway: destination })] })).runways
+    const [local] = buildDecisionViewInput(context({ runways: [runway({ ...noSlope, departureRunway: departure })] })).runways
+    expect(planned!.takeoffRoll).toMatchObject({ input: { runway: departure } })
+    expect(planned!.landingRoll).toMatchObject({ input: { runway: destination } })
+    expect(local!.landingRoll).toMatchObject({ input: { runway: departure } })
     expect(away!.takeoffRoll).toMatchObject({ input: { anchor: 'manual-runway-slope' } })
     expect((away!.takeoffRoll as { input: MissingInput }).input.runway).toBeUndefined()
     expect(away!.landingRoll).toMatchObject({ input: { anchor: 'manual-runway-slope', runway: destination } })

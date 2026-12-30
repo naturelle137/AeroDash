@@ -927,6 +927,7 @@ const decisionBlocks = computed(() => {
   const declared = runwayStore.current?.record.runway
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
   const destination = step.destinationLeg.value
+  const departureRecord = runwayStore.saved
   // Indicator and designator, as for the landing: the aerodrome's full name is in the appendix.
   const runwayName = runwayLabel && declared ? `${declared.aerodrome} ${declared.designator}` : runwayLabel
   const massLine = (id: 'takeoff' | 'landing') => presentation.groups.find(g => g.id === id)?.mass?.split(' — ')[0]
@@ -1031,10 +1032,11 @@ const decisionBlocks = computed(() => {
       headwind: { takeoff: step.effectiveHeadwind('takeoff'), landing: step.effectiveHeadwind('landing') },
       slope: { takeoff: step.effectiveSlope('takeoff'), landing: step.effectiveSlope('landing') },
     },
+    ...(departureRecord ? { departureRunway: departureRecord } : {}),
     ...(destination ? { landingRunway: destination.record } : {}),
     missingVariation: {
-      takeoff: step.missingVariationOf('takeoff') ? { aerodrome: step.missingVariationOf('takeoff')! } : null,
-      landing: step.missingVariationOf('landing') ? { aerodrome: step.missingVariationOf('landing')!, ...(destination ? { runway: destination.record } : {}) } : null,
+      takeoff: step.missingVariationOf('takeoff') ? { aerodrome: step.missingVariationOf('takeoff')!, ...(departureRecord ? { runway: departureRecord } : {}) } : null,
+      landing: step.missingVariationOf('landing') ? { aerodrome: step.missingVariationOf('landing')!, ...(destination ? { runway: destination.record } : departureRecord ? { runway: departureRecord } : {}) } : null,
     },
     ...(destination && declared ? { takeoffConditions: departureNote, landingConditions: destinationNote! } : {}),
     masses: { takeoff: performanceContext.value.takeoff, landing: performanceContext.value.landing },

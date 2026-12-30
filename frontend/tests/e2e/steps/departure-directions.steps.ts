@@ -93,3 +93,13 @@ Then('the slope of runway {string} is ready to be entered', async ({ page }, des
   await expect(page.locator('#manual-runway-slope')).toHaveValue('')
   await expect(page.locator('#manual-runway-designator')).toHaveValue(designator)
 })
+
+When('the pilot types slope {string} without its direction', async ({ page }, slope: string) => {
+  await page.locator('#manual-runway-slope').fill(slope)
+})
+
+Then('the runway form refuses to leave the typed runway {string}', async ({ page }, designator: string) => {
+  await expect(page.locator('#manual-runway-notice')).toBeInViewport()
+  await expect(page.locator('#manual-runway-notice')).toContainText('Save or discard')
+  await expect(page.locator('#manual-runway-designator')).toHaveValue(designator)
+})

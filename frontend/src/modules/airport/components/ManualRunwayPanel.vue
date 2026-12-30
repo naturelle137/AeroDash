@@ -591,7 +591,7 @@ if (!runway.loaded) runway.load()
       <button v-if="runway.current && !runway.editingLibrary && !runway.oppositeOf && !runway.enteringLeg && runway.canAddOpposite(runway.current.record)" type="button" class="secondary" data-testid="add-opposite" @click="addOpposite(runway.current.record)">{{ t('apt.opposite.add') }}</button>
       <button v-if="!runway.editingLibrary && !runway.oppositeOf" type="button" class="secondary" @click="runway.clear()">{{ t('apt.clear') }}</button>
     </div>
-    <p v-if="runway.notice" role="status">{{ loc(runway.notice) }}</p>
+    <p v-if="runway.notice" id="manual-runway-notice" role="status">{{ loc(runway.notice) }}</p>
     <p v-if="runway.hasUnsavedChanges" role="status" class="unsaved">{{ t('apt.unsaved', { aerodrome: runway.saved?.runway.aerodrome ?? '', designator: runway.saved?.runway.designator ?? '' }) }}</p>
 
     <section v-if="runway.current && !runway.editingLibrary && !runway.oppositeOf" :aria-label="t('apt.sum.label')" class="summary">
