@@ -30,8 +30,8 @@ describe('possible fuel in the fuel step (REQ-FE-068 to REQ-FE-071)', () => {
     expect(line().exists()).toBe(false)
     await plan()
     // Need 45.2 kg usable + 10 kg unusable rounds up; 70.5 kg headroom + 10 kg rounds down.
-    expect(line().text()).toContain('Fuel for this load: needed 56 kg · possible up to 80 kg (MTOM)')
-    expect(line().text()).toContain('Tank loads, including 10 kg unusable fuel.')
+    expect(line().text()).toContain('This load: needed 56 kg · possible up to 80 kg (MTOM)')
+    expect(line().text()).toContain('Tank loads incl. 10 kg unusable fuel.')
     store.updateStationWeight(1, 80)
     await nextTick()
     expect(store.lastResult!.violations).toEqual([])
@@ -86,6 +86,6 @@ describe('possible fuel in the fuel step (REQ-FE-068 to REQ-FE-071)', () => {
     expect(failing.line().text()).toContain('Runway length is not part of the maximum.')
     useLocale().setLocale('de')
     await nextTick()
-    expect(failing.line().text()).toContain('Kraftstoff für diese Beladung: benötigt 56 kg · möglich bis 80 kg (MTOM)')
+    expect(failing.line().text()).toContain('Diese Beladung: benötigt 56 kg · möglich bis 80 kg (MTOM)')
   })
 })

@@ -4,11 +4,11 @@ import { createBdd } from 'playwright-bdd'
 const { Then } = createBdd()
 
 Then('the fuel for this load is needed {string} kg and possible up to {string} kg limited by {string}', async ({ page }, needed: string, max: string, limit: string) => {
-  await expect(page.getByTestId('fuel-range')).toContainText(`Fuel for this load: needed ${needed} kg · possible up to ${max} kg (${limit})`)
+  await expect(page.getByTestId('fuel-range')).toContainText(`This load: needed ${needed} kg · possible up to ${max} kg (${limit})`)
 })
 
 Then('the fuel for this load is needed {string} kg and fits no amount because of {string}', async ({ page }, needed: string, limit: string) => {
-  await expect(page.getByTestId('fuel-range')).toContainText(`Fuel for this load: needed ${needed} kg · no fuel amount fits (${limit})`)
+  await expect(page.getByTestId('fuel-range')).toContainText(`This load: needed ${needed} kg · no fuel amount fits (${limit})`)
 })
 
 Then('the load answer is within every limit', async ({ page }) => {
