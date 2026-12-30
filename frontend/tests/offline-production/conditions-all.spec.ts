@@ -121,8 +121,8 @@ for (const lang of ['en', 'de'] as const) {
 }
 
 for (const lang of ['en', 'de'] as const) {
-  test(`variable wind is shown as not taken over, never as missing (${lang})`, async ({ page }) => {
-    await serve(page, { EDXA: '21004KT 160V250 CAVOK 12/08 Q1013', EDXB: 'VRB02KT CAVOK 14/07 Q1015', EDXC: 'CAVOK 11/06 Q1014' })
+  test(`an unreadable wind group is shown as not taken over, never as missing (${lang})`, async ({ page }) => {
+    await serve(page, { EDXA: '21004KT 160V400 CAVOK 12/08 Q1013', EDXB: 'VRB00KT CAVOK 14/07 Q1015', EDXC: 'CAVOK 11/06 Q1014' })
     await prepare(page, lang)
     await card(page).getByRole('button', { name: msg(lang, 'wx.all.button'), exact: true }).click()
     await expect(card(page).getByRole('button', { name: msg(lang, 'wx.panel.use'), exact: true })).toHaveCount(3)
@@ -131,7 +131,7 @@ for (const lang of ['en', 'de'] as const) {
     const proposals = card(page).locator('.proposal')
     const notTaken = (group: string) => msg(lang, 'wx.panel.notTaken').replace('{fields}', `${wind} (${group})`)
     const absent = msg(lang, 'wx.panel.leftOpen')
-    for (const [index, group] of ['21004KT 160V250', 'VRB02KT'].entries()) {
+    for (const [index, group] of ['21004KT 160V400', 'VRB00KT'].entries()) {
       await expect(proposals.nth(index)).toContainText(notTaken(group))
       await expect(proposals.nth(index)).not.toContainText(absent.split(':')[0]!)
     }

@@ -12,7 +12,7 @@ export type LegWeather = {
   qnh: { qnh: string; qnhUnit: string }
   temperature: string
   temperatureUnit: TemperatureUnit
-  wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }
+  wind: { windDirection: string; windSpeed: string; unit: string; gustSpeed: string; directionRange?: string }
   /** Set while the gust is the retrieved one. */
   gustRetrieved?: boolean
   /** Reference of the wind direction: true for retrieved wind, else the pilot's choice for this aerodrome. */

@@ -10,7 +10,7 @@ Evidence: `metar.feature`, UJ-E-001
 
 ## <a name="UJ-E-002"></a>UJ-E-002: Crosswind awareness offline
 
-A pilot enters runway heading and wind manually while offline. The app displays headwind and crosswind components with direction, updates them for a changed wind, and labels them as user-entered and advisory. Variable wind does not produce components.
+A pilot enters runway heading and wind manually while offline. The app displays headwind and crosswind components with direction, updates them for a changed wind, and labels them as user-entered and advisory. A typed variable direction does not produce components; a retrieved range or `VRB` wind counts at its least favourable direction.
 
 Evidence: `manual-wind-components.feature`, UJ-E-002
 

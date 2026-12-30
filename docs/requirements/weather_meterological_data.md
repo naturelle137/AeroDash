@@ -56,7 +56,7 @@ When the pilot enters a runway heading, wind direction and wind speed, the syste
 
 ### REQ-WX-007b: Manual wind input rejection
 
-If a required manual wind input is missing, outside 1–360° (speed 0–200) or variable, then the system shall show no wind components. Calm wind requires no direction.
+If a required manual wind input is missing or outside 1–360° (speed 0–200), then the system shall show no wind components. Calm wind and a retrieved `VRB` wind (REQ-WX-104) require no direction.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature`.
 
@@ -100,7 +100,7 @@ The system shall compare the stored wind limits with the departure wind, the des
 
 While the selected profile has a Limit or Demonstrated wind limit and the wind comparison is not valid, the system shall show a non-dismissible "Wind limits not checked" advisory in the Wind panel and state "Wind limits: not checked" in the briefing pack, each naming the missing or invalid runway heading, wind direction or wind speed. For the destination and alternate, the advisory also names a runway not selected, an unreadable gust or an uncertain wind reference.
 
-Manual steady wind is compared with stored total-wind, tailwind and crosswind values in knots. Pilot-entered gusts are also compared with stored maximum-gust values. Equality is not an exceedance. A METAR gust that is not below the mean wind and within the supported range is kept with the METAR wind, labelled retrieved and unverified, and compared the same way; a pilot-entered gust takes precedence; variable, calm or invalid groups offer no gust; gusts contribute to conservative tailwind and crosswind components used for performance corrections. Missing or invalid inputs do not imply safety, and the advisory clears when the comparison is valid; it has no new notification code and no export gate; pilot-entered gusts use the same direction and unit and are cleared when the effective steady wind direction, speed, unit or source changes.
+Manual steady wind is compared with stored total-wind, tailwind and crosswind values in knots; for a changing direction the components of REQ-WX-105 are compared. Pilot-entered gusts are also compared with stored maximum-gust values. Equality is not an exceedance. A METAR gust that is not below the mean wind and within the supported range is kept with the METAR wind, labelled retrieved and unverified, and compared the same way; a pilot-entered gust takes precedence; calm or invalid groups offer no gust; gusts contribute to conservative tailwind and crosswind components used for performance corrections. Missing or invalid inputs do not imply safety, and the advisory clears when the comparison is valid; it has no new notification code and no export gate; pilot-entered gusts use the same direction and unit and are cleared when the effective steady wind direction, speed, unit or source changes.
 
 **Status:** Implemented. Tests: `frontend/src/core/logic/wind-limits.spec.ts`, `frontend/src/core/logic/wind-limits.legs.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/destination-wind-limits.feature`, `frontend/tests/e2e/features/phase-b-flight-preparation/manual-wind-components.feature` (synthetic aircraft and inputs).
 
@@ -550,3 +550,25 @@ When another aerodrome is chosen for a leg, the system shall remove the values r
 The time-specific forecast tool shall take station and time of the selected flight phase from the flight where the flight has them and shall not ask for them. For a forecast service, the system shall use the nearest full hour and state it.
 
 **Status:** Implemented. Test: `frontend/src/modules/weather/components/ForecastSelection.spec.ts`.
+
+### REQ-WX-104: Changing wind direction in a report
+
+When a METAR states a direction range (`dddVddd`) or `VRB` with a readable speed, the system shall offer the wind with its mean direction, speed, gust and range, or as `VRB`, like any other wind.
+
+While a wind with a changing direction is in the inputs, the system shall show the range at the wind entry and offer to remove it.
+
+When a wind direction is typed, the system shall remove the range.
+
+The system shall keep the range in flight preparation drafts, the return flight and the data file.
+
+**Status:** Implemented. Tests: `frontend/src/modules/weather/metar-values.spec.ts`, `frontend/src/modules/weather/direction-range.int.spec.ts`, `frontend/tests/offline-production/wind-range.spec.ts`.
+
+### REQ-WX-105: Least favourable direction in a range
+
+While a wind has a direction range, the system shall calculate each runway direction with the lowest headwind or highest tailwind and the largest crosswind of any direction from the first bound clockwise to the second, each component on its own, and shall judge the wind limits on the same components.
+
+While a wind is `VRB`, the system shall count its full speed as tailwind and as crosswind.
+
+The system shall name the range used in the runway row and the Briefing Pack.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/wind-components.direction-range.spec.ts` (compared with a 1° scan), `frontend/tests/offline-production/wind-range.spec.ts`.

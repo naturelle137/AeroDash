@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { rangeText } from '@/modules/weather/range-text'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import InfoPopover from '@/shared/components/InfoPopover.vue'
 import CGEnvelopeChart from '@/modules/mass-balance/components/CGEnvelopeChart.vue'
@@ -419,9 +420,10 @@ onBeforeUnmount(() => {
             <p v-else-if="page.wind.result.reference.status === 'converted'">{{ t('bp.wind.converted', { from: refName(page.wind.result.reference.from), to: refName(page.wind.result.reference.to), variation: page.wind.result.reference.variation, direction: page.wind.result.reference.direction }) }}</p>
             <p v-else class="briefing-warning">{{ t('bp.wind.unreconciled') }}</p>
             <p>{{ t('bp.wind.references', { wind: windRefText(page.wind.input.windReference ?? ''), runway: runwayRefText(page.wind.input.runwayReference) }) }}</p>
-            <p>{{ t('bp.wind.inputs', { heading: page.wind.input.runwayHeading, headingMark: page.wind.markers.heading, direction: page.wind.input.windDirection || t('bp.calmLower'), directionMark: page.wind.markers.direction, speed: page.wind.input.windSpeed, unit: page.wind.result.unit, speedMark: page.wind.markers.speed }) }}</p>
+            <p>{{ t('bp.wind.inputs', { heading: page.wind.input.runwayHeading, headingMark: page.wind.markers.heading, direction: page.wind.input.windDirection || rangeText(page.wind.input.directionRange) || t('bp.calmLower'), directionMark: page.wind.markers.direction, speed: page.wind.input.windSpeed, unit: page.wind.result.unit, speedMark: page.wind.markers.speed }) }}</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance === 'manual wind' && n.component === 'MaxTotalWind')" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
             <p v-if="page.wind.input.gustSpeed">{{ t(page.wind.gustSource === 'retrieved' ? 'bp.wind.gustRetrieved' : 'bp.wind.gustPilot') }} {{ page.wind.input.gustSpeed }} {{ page.wind.result.unit }}{{ page.wind.markers.gust }}.</p>
+            <p v-if="page.wind.input.directionRange">{{ t('wx.range.note', { range: rangeText(page.wind.input.directionRange) }) }}</p>
             <p v-if="page.wind.input.otherWinds?.length">{{ t('wx.panel.leastFavourable') }}</p>
             <p v-for="(note, index) in page.wind.notifications.filter(n => n.provenance.endsWith(' gust'))" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
             <p v-if="Number(page.wind.input.windSpeed.replace(',', '.')) === 0">{{ t('bp.wind.calm') }}</p>

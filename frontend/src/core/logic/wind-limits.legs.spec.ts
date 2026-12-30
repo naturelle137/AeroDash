@@ -29,6 +29,16 @@ describe('wind limits of a destination or alternate wind', () => {
     expect(notifications.map(note => note.component)).toEqual(['MaxCrosswind'])
   })
 
+  // Runway 09: a VRB wind counts in full as tailwind and crosswind; 340V030 reaches 250 to 300 degrees off the heading.
+  it('compares a variable wind and a direction range at their least favourable', () => {
+    const variable = assessLegWindLimits(leg({ windDirection: '', directionRange: 'VRB' }), limits)
+    expect(variable.notifications.map(note => note.message)).toEqual(['Crosswind exceeds Limit 5 kt (manual wind) at destination EDXB 09.'])
+    expect(variable.notChecked).toBeNull()
+    const calm = { windDirection: '90', windSpeed: '7' }
+    expect(assessLegWindLimits(leg(calm), limits).notifications).toEqual([])
+    expect(assessLegWindLimits(leg({ ...calm, directionRange: '040V180' }), limits).notifications.map(note => note.component)).toEqual(['MaxCrosswind'])
+  })
+
   it.each([
     ['no runway', leg({}, { input: null }), 'runway not selected'],
     ['no wind', leg({ windDirection: '', windSpeed: '' }), 'wind direction missing, wind speed missing'],

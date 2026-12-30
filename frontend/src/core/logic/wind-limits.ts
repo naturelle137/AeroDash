@@ -1,6 +1,6 @@
 import type { AircraftProfileWindLimit } from '../adapters/aircraft.schema'
 import { windLimitToDisplay } from './unit-preferences'
-import { applicableWindInputs, computeWindComponents, correctionWindComponents, gustWindInput, knotsPerUnit, reconcileReferences, type WindComponentInput, type WindSpeedUnit } from './wind-components'
+import { VARIABLE_DIRECTION, applicableWindInputs, computeWindComponents, correctionWindComponents, gustWindInput, knotsPerUnit, reconcileReferences, type WindComponentInput, type WindSpeedUnit } from './wind-components'
 
 /** Stored unit of a wind limit; profiles saved without one are in kt. */
 export const windLimitUnit = (limit: Pick<AircraftProfileWindLimit, 'unit'>): WindSpeedUnit => limit.unit ?? 'kt'
@@ -66,7 +66,11 @@ export function compareWindLimits(input: WindComponentInput, limits?: AircraftPr
 /** Speed, tailwind and crosswind of one wind in knots; a variable one counts in full for each. */
 function windValues(input: WindComponentInput, knots: number) {
   const speed = Number(input.windSpeed.replace(',', '.'))
-  if (speed > 0 && !input.windDirection.trim()) return { total: speed * knots, tail: speed * knots, cross: speed * knots }
+  if (speed > 0 && (!input.windDirection.trim() || input.directionRange === VARIABLE_DIRECTION)) return { total: speed * knots, tail: speed * knots, cross: speed * knots }
+  if (input.directionRange) {
+    const result = computeWindComponents({ ...input, otherWinds: undefined })
+    if (result.status === 'valid') return { total: speed * knots, tail: Math.max(0, -result.exact.headwind * knots), cross: Math.abs(result.exact.crosswind * knots) }
+  }
   const angle = speed === 0 ? 0 : (reconcileReferences(input, Number(input.windDirection.replace(',', '.'))).direction! - Number(input.runwayHeading.replace(',', '.'))) * Math.PI / 180
   return { total: speed * knots, tail: Math.max(0, -speed * Math.cos(angle) * knots), cross: Math.abs(speed * Math.sin(angle) * knots) }
 }
