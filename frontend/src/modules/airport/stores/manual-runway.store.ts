@@ -478,7 +478,9 @@ export const useManualRunwayStore = defineStore('manualRunway', () => {
       notice.value = 'Saved runway was not selected; the saved entry was preserved.'
       return
     }
-    const written = saveManualRunway(record.runway, new Date(record.savedAt), record.weatherSurface)
+    // A runway from a plan file names no station: the one stored here stays with the aerodrome.
+    const station = weatherStationOf(loadAerodromes() ?? [], record.runway) ?? record.runway.weatherStation
+    const written = saveManualRunway(withWeatherStation(record.runway, station), new Date(record.savedAt), record.weatherSurface)
     if (written.status === 'error') {
       storageError.value = written.message
       return

@@ -151,6 +151,10 @@ describe('an aerodrome without its own report', () => {
     runway.draft.tora = '1100'
     expect(runway.save()).toBe(true)
     expect(runway.saved!.runway.weatherStation).toBe('ZZZM')
+    // A runway from a plan file names no station: the stored one stays.
+    const { weatherStation: _station, ...plain } = runway.saved!.runway
+    runway.selectRecent({ ...runway.saved!, runway: plain })
+    expect(runway.saved!.runway.weatherStation).toBe('ZZZM')
     // A runway typed for another strip never inherits it.
     runway.draft.airportName = 'Andere Wiese'
     expect(runway.save()).toBe(true)
