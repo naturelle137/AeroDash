@@ -231,7 +231,7 @@ describe('AircraftProfileSchema — valid profiles', () => {
     const result = AircraftProfileSchema.safeParse(createValidProfile())
     expect(result.success).toBe(true)
     if (!result.success) return
-    expect(result.data.schemaVersion).toBe(5)
+    expect(result.data.schemaVersion).toBe(6)
   })
 
   it('keeps the maximum landing mass optional, accepts a positive value and rejects zero', () => {

@@ -84,6 +84,10 @@
           {{ t('wiz.orgPassengerNote') }}
         </p>
         <PassengerProfilesSection v-model="passengerProfiles" section-id="wizard-passengers" />
+        <template v-if="!isElectric">
+          <h3>{{ t('fleet.edit.usualFuel') }}</h3>
+          <UsualFuelSection v-model="usualForm" section-id="wizard-usualfuel" />
+        </template>
       </section>
 
       <!-- Step: Battery Pack (electric only) -->
@@ -178,6 +182,11 @@
             <div v-if="climbEvaluation.climbSpeed" class="review-item">
               {{ t('wiz.review.climbSpeed', { value: climbEvaluation.climbSpeed.value, unit: climbEvaluation.climbSpeed.unit, basis: climbEvaluation.climbSpeed.basis }) }}
             </div>
+          </div>
+
+          <div v-if="usualFigures" class="review-section">
+            <h3>{{ t('fleet.edit.usualFuel') }}</h3>
+            <div v-for="line in usualLines" :key="line" class="review-item">{{ line }}</div>
           </div>
 
           <div v-if="isElectric" class="review-section">
@@ -301,6 +310,8 @@ import WindLimitsSection from '../components/WindLimitsSection.vue'
 import PerformanceTablesSection from '../components/PerformanceTablesSection.vue'
 import { draftsFromProfiles, evaluateDrafts } from '../services/performance-table-entry'
 import { emptyClimbDraft, evaluateClimbDraft, isClimbDirty } from '../services/climb-table-entry'
+import UsualFuelSection from '../components/UsualFuelSection.vue'
+import { evaluateUsualFuel, usualFuelForm, usualText } from '../services/usual-fuel-form'
 import PassengerProfilesSection from '../components/PassengerProfilesSection.vue'
 import { validPassengerProfile } from '../services/passenger-profile.validator'
 import { hasSourceUnitValues, sourceUnitLabels } from '../services/source-unit-labels'
@@ -309,7 +320,7 @@ import ActionChoiceDialog, { type DialogAction } from '@/shared/components/Actio
 import { useWorded } from '@/shared/i18n/worded'
 import { fleetErrorText } from '../services/fleet-error-text'
 
-const { t, n } = useI18n()
+const { t, n, locale } = useI18n()
 const router = useRouter()
 const fleetStore = useFleetStore()
 const workspaces = useWorkspaceStore()
@@ -448,6 +459,22 @@ function reviewEmptyCg(value: number, index: number): string {
     : fmt(value)
 }
 const passengerProfiles = ref<AircraftProfilePassengerProfile[]>([])
+const usualForm = ref(usualFuelForm(undefined, locale.value))
+const usualEvaluation = computed(() => evaluateUsualFuel(usualForm.value))
+const usualFigures = computed(() => (isElectric.value ? undefined : usualEvaluation.value.usualFuel))
+const usualLines = computed(() => {
+  const figures = usualFigures.value
+  if (!figures) return []
+  const unit = (u: string) => (u === 'USG' ? 'US gal' : u)
+  const value = (v: number) => usualText(v, locale.value)
+  const { method, taxi, consumption, reserve } = figures
+  return [
+    ...(method ? [`${t('fleet.usual.method')}: ${t(`fuel.method.${method.value}`)} (${method.source})`] : []),
+    ...(taxi ? [`${t('fleet.usual.legend.taxi')}: ${value(taxi.value)} ${unit(taxi.unit)} (${taxi.source})`] : []),
+    ...(consumption ? [`${t('fleet.usual.legend.consumption')}: ${value(consumption.value)} ${unit(consumption.unit)}/h (${consumption.source})`] : []),
+    ...(reserve ? [`${t('fleet.usual.legend.reserve')}: ${value(reserve.value)} ${reserve.kind === 'time' ? 'min' : unit(reserve.unit)} (${reserve.source})`] : []),
+  ]
+})
 
 // Distinct certification category names (Normal / Utility / Aerobatic) feeding
 // the per-station category-restriction UI. Deduplicated in case the pilot adds
@@ -467,6 +494,7 @@ const isDirty = computed(() => {
     weighingReports.value.some((r) => r.bem > 0 || (Number.isFinite(r.emptyCg) && r.emptyCg !== 0)) ||
     loadPoints.value.length > 0 ||
     passengerProfiles.value.length > 0 ||
+    Object.entries(usualForm.value).some(([key, value]) => !key.endsWith('Unit') && !key.endsWith('Kind') && value !== '') ||
     Object.values(performanceDrafts.value).some((d) => d.dirty) ||
     isClimbDirty(climbDraft.value)
   )
@@ -513,7 +541,8 @@ const weighingValid = computed(() => {
 
 // Load stations is optional.
 const loadStationsValid = computed(
-  () => passengerProfiles.value.every(validPassengerProfile) && loadPoints.value.every(loadPointNumbersComplete),
+  () => passengerProfiles.value.every(validPassengerProfile) && loadPoints.value.every(loadPointNumbersComplete)
+    && (isElectric.value || Object.keys(usualEvaluation.value.errors).length === 0),
 )
 
 // Battery pack only needs to validate when present (electric). Usable energy
@@ -807,6 +836,7 @@ async function persistProfile(): Promise<AircraftProfile | null> {
       ...(climbEvaluation.value.climbPerformance ? { climbPerformance: climbEvaluation.value.climbPerformance } : {}),
       ...(climbEvaluation.value.climbSpeed ? { climbSpeed: climbEvaluation.value.climbSpeed } : {}),
       passengerProfiles: passengerProfiles.value,
+      ...(usualFigures.value ? { usualFuel: usualFigures.value } : {}),
       powertrain: identityFields.value.powertrain,
       ...(isElectric.value ? { batteryPack: { ...batteryPack.value } } : {}),
     })
