@@ -1,4 +1,5 @@
 import { temperatureC, convertTemperatureText } from '@/core/logic/temperature'
+import { rangeText } from '@/modules/weather/range-text'
 import { formatWhen } from '@/shared/i18n/date-text'
 import { describeSource, observationMisfit } from '@/modules/weather/plan-time'
 import type { TemperatureUnit } from '@/core/domain/units'
@@ -154,7 +155,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     const entered = resolveWind({ ...input, gustSpeed: input.gustSpeed ?? '' }, weather.wind)
     const metar = weather.currentMetarWind
     const fallback = entered.source === 'none' && metar && saved?.icao === metar.station ? metar : null
-    const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: input.gustSpeed?.trim() || fallback.wind.gust || '' } : entered.value
+    const wind = fallback ? { windDirection: fallback.wind.direction, windSpeed: fallback.wind.speed, unit: fallback.wind.unit, gustSpeed: input.gustSpeed?.trim() || fallback.wind.gust || '', directionRange: fallback.wind.range } : entered.value
     const retrieved = !!fallback || (entered.source === 'weather' && !!weather.windFieldSource('windDirection'))
     return correctionWindComponents({ ...wind, runwayHeading: input.runwayHeading.trim() || (saved?.heading === undefined ? '' : String(saved.heading)), ...(saved ? runwayWindReferences(saved) : {}), ...(input.runwayHeading.trim() ? { runwayReference: 'not-stated' as const } : {}), windReference: retrieved ? 'true' : weather.windReference, ...(entered.source === 'weather' ? { otherWinds: weather.otherWinds } : {}) })
   })
@@ -177,7 +178,7 @@ export function usePerformanceStep(context: () => PerformanceStepContext,
     if (override) return translate('perf.wind.override', { value: override, crosswind, where })
     if (wind.status === 'missing-variation') return `${translate('perf.wind.missingVariation', { aerodrome: missingVariationOf(operation) ?? translate('perf.wind.theAerodrome') })}${where}`
     if (wind.status !== 'valid') return translate('perf.common.notEntered')
-    return translate('perf.wind.derived', { value: `${translate(wind.headwind >= 0 ? 'perf.wind.headwindWord' : 'perf.wind.tailwindWord')} ${plain(Math.abs(wind.headwind))}`, crosswind, derived: wind.bounded ? '' : translate('perf.wind.derivedFrom'), where })
+    return translate('perf.wind.derived', { value: `${translate(wind.headwind >= 0 ? 'perf.wind.headwindWord' : 'perf.wind.tailwindWord')} ${plain(Math.abs(wind.headwind))}`, crosswind, derived: wind.bounded ? '' : translate('perf.wind.derivedFrom'), where }) + (wind.range ? ` (${rangeText(wind.range)})` : '')
   }
   // A saved slope counts as entered, 0 % included; a typed value overrides it.
   const declaredSlopeOf = (operation: Operation, record = legRecord(operation)) => {

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { WIND_REFERENCES } from '@/core/logic/wind-components'
+import { WIND_REFERENCES, DIRECTION_RANGE } from '@/core/logic/wind-components'
 import { MANUAL_RUNWAY_STORAGE_KEY } from '@/modules/airport/services/manual-runway.repository'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 
@@ -11,7 +11,7 @@ const Source = z.object({ source: z.string().max(1000), value: z.string().max(10
 const Conditions = z.object({
   temperature: text,
   temperatureUnit: z.enum(['°C', '°F']),
-  wind: z.object({ windDirection: text, windSpeed: text, unit: text, gustSpeed: text }).strict(),
+  wind: z.object({ windDirection: text, windSpeed: text, unit: text, gustSpeed: text, directionRange: z.string().regex(DIRECTION_RANGE).optional() }).strict(),
   /** Absent in plans saved before the choice existed: not stated. */
   windReference: z.enum(WIND_REFERENCES).optional(),
   qnh: z.object({ qnh: text, qnhUnit: text }).strict(),

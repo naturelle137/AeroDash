@@ -150,7 +150,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
       else delete weather.sources.temperature
     }
     if (draft.weatherDetails) {
-      Object.assign(weather.wind, draft.weatherDetails.wind)
+      weather.setWind(draft.weatherDetails.wind)
       weather.windReference = draft.weatherDetails.windReference ?? 'not-stated'
       Object.assign(weather.qnh, draft.weatherDetails.qnh)
       Object.assign(weather.sources, draft.weatherDetails.sources)
@@ -245,7 +245,7 @@ export function useFlightPrepDraft(fuel: FuelPlanning, step: PerformanceStep, el
       // Values first: editing a field after its source is set would drop the source.
       weather.temperatureUnit = saved.weather.temperatureUnit
       weather.temperature = saved.weather.temperature
-      Object.assign(weather.wind, saved.weather.wind)
+      weather.setWind(saved.weather.wind)
       weather.windReference = saved.weather.windReference
       Object.assign(weather.qnh, saved.weather.qnh)
       weather.sources = saved.weather.sources

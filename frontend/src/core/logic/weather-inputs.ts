@@ -25,7 +25,7 @@ export function resolveQnh(override: QnhInput, shared: QnhInput): ResolvedInput<
   return { value: { qnh: '', qnhUnit: override.qnhUnit }, source: 'none' }
 }
 
-export interface WindInput { windDirection: string; windSpeed: string; unit: string; gustSpeed: string }
+export interface WindInput { windDirection: string; windSpeed: string; unit: string; gustSpeed: string; /** Set only by a report with a changing direction. */ directionRange?: string }
 
 /** Direction and speed are one observation: an override of either replaces the shared wind entirely. */
 export function resolveWind(override: WindInput, shared: WindInput): ResolvedInput<WindInput> {

@@ -22,7 +22,7 @@ function writeConditions(store: WeatherInputsStore, conditions: LegConditions): 
   store.temperature = conditions.temperature
   // Unit first, gust last: a wind edit withdraws the gust.
   Object.assign(store.qnh, conditions.qnh)
-  Object.assign(store.wind, conditions.wind)
+  store.setWind(conditions.wind)
   store.windReference = conditions.windReference ?? 'not-stated'
   // Last: a later edit of a value drops its source. Copied, so a stored snapshot is never changed through the store.
   Object.assign(store.sources, Object.fromEntries(Object.entries(conditions.sources ?? {}).map(([field, note]) => [field, { ...note }])))
