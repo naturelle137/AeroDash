@@ -410,3 +410,27 @@ While a preparation holds entries or a changed load, the system shall keep its f
 When the pilot saves the fuel entries as the aircraft's usual values, the system shall store them in the profile and keep the source of each unchanged figure.
 
 **Status:** Implemented. Tests: `frontend/src/modules/fuel-endurance/components/UsualFuel.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/usual-fuel.feature`.
+
+### REQ-FE-068: Possible fuel for the load
+
+When the fuel a flight needs is known, the system shall state on the Fuel step the needed tank load, rounded up, beside the largest tank load within every limit, rounded down, naming the limit that one display step more breaks.
+
+**Status:** Implemented. Limits: ramp mass, MTOM, maximum zero-fuel mass, landing mass, CG, tank, station and fuel table. CG is judged as on the Summary: takeoff and the burn path to empty tanks. Landing mass is takeoff mass less the trip fuel, at most the usable fuel after taxi. Both figures are tank loads in the tank unit, unusable fuel included. The step is 1 kg, lb or L, and 0.1 gal. Tests: `frontend/src/core/logic/fuel-range.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelRangeLine.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/fuel-for-load.feature`.
+
+### REQ-FE-069: Fuel minimum and no fit
+
+If a tank load below the maximum breaks a limit, then the system shall state the lowest tank load from which every load up to the maximum is within limits, and if no load fits, the system shall name the limit instead of an amount.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/fuel-range.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelRangeLine.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/fuel-for-load.feature`.
+
+### REQ-FE-070: Possible fuel across several tanks
+
+While several tanks are category-available, the system shall split each candidate total in the proportions of the entered usable fuel, state the split, and require a named burn sequence covering every tank.
+
+**Status:** Implemented. A missing sequence, missing tank loads, unequal tank units or densities, and an incomplete loading are named instead of a maximum. Tests: `frontend/src/core/logic/fuel-range.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelRangeLine.int.spec.ts`.
+
+### REQ-FE-071: Fuel maximum scope
+
+The system shall state when a tank has no entered limit, and shall state that runway length is not part of the maximum only while a runway pair of the flight fails.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/fuel-range.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelRangeLine.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/fuel-for-load.feature`.

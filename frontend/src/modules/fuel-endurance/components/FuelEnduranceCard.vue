@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ambiguousCommaMessage } from '../services/planning-decimal'
+import FuelRangeLine from './FuelRangeLine.vue'
 import TripTimeHelper from './TripTimeHelper.vue'
 import UsualFuelNote from './UsualFuelNote.vue'
 import SaveUsualFuel from './SaveUsualFuel.vue'
@@ -29,7 +30,7 @@ const down = (kg: number) => `${formatFuelConservativeNonZero(massToDisplay(kg, 
 const flightPlan = useFlightPlanStore()
 const { alternateMinutes, alternateFuel } = storeToRefs(flightPlan)
 const alternateHelper = useTripTimeHelper(alternateMinutes)
-const props = defineProps<{ planning?: FuelPlanning }>()
+const props = defineProps<{ planning?: FuelPlanning; runwayFails?: boolean }>()
 const planning = props.planning ?? useFuelPlanning()
 const { method, directTripFuel, directTripFuelUnit, consumption, consumptionUnit, density, volumeUnavailableReason, trip, tripHelper, reserve, reserveKind, reserveUnit, extra, extraKind, extraUnit, taxi, taxiUnit, needsConsumption, sequence, sequences, fuel, plan, arrival, arrivalCg, pathAssessment, volumeText, presentation, fromAircraft } = planning
 // A different aircraft or shortfall is a changed warning, so it reappears after dismissal.
@@ -151,6 +152,7 @@ const volumeBlocked = (unit: string) => (unit === 'L' || unit === 'USG') && !den
       </template>
       <!-- The answer follows the required inputs; the optional distance helpers come after it. -->
       <div v-if="$slots.answer" class="plan-answer"><slot name="answer" /></div>
+      <FuelRangeLine class="plan-answer" :planning="planning" :runway-fails="props.runwayFails" />
       <div
         v-if="hasResults"
         class="plan-answer"

@@ -222,8 +222,12 @@ if (props.compact) {
     } else return
     autoSaveTimer = setTimeout(flushAutoSave, AUTO_SAVE_DELAY_MS)
   }, { flush: 'sync' })
-  // Leaving Flight Prep right after typing must not lose the entry.
-  onScopeDispose(flushAutoSave)
+  // Leaving Flight Prep, or reloading, right after typing must not lose the entry.
+  window.addEventListener('pagehide', flushAutoSave)
+  onScopeDispose(() => {
+    window.removeEventListener('pagehide', flushAutoSave)
+    flushAutoSave()
+  })
 }
 
 // Synchronous local storage: restore before first render so no empty form flashes.

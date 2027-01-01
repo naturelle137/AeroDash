@@ -49,7 +49,6 @@ test('checks an unsaved runway declaration after a cached offline reload', async
   await runway.locator('#manual-runway-icao').fill('TEST')
   await runway.locator('#manual-runway-designator').fill('27')
   await runway.locator('#manual-runway-tora').fill('1000')
-  await runway.locator('#manual-runway-lda').fill('900')
   await runway.locator('#manual-runway-elevation').fill('100')
   await runway.locator('#manual-runway-surface-type').selectOption('paved')
   await runway.locator('#manual-runway-surface-condition').selectOption('dry')
@@ -64,6 +63,8 @@ test('checks an unsaved runway declaration after a cached offline reload', async
   await expect(check).toContainText('The selected and device date checks differ')
   await expect(check).toContainText('Unsaved declaration on device date 2026-08-01: Expired')
   await expect(check).toContainText('Unsaved declaration from device date 2026-08-01: days to declared effect: -31 · days to inclusive expiry: -1. Source remains unverified.')
+  // The landing distance comes last: a complete entry would be stored while the draft texts are still being checked.
+  await runway.locator('#manual-runway-lda').fill('900')
   await saveRunwayInputs(runway)
   await expect(runway.getByRole('region', { name: 'Aerodrome library' })).toContainText('Device date 2026-08-01: Expired')
   const recent = runway.getByRole('region', { name: 'Aerodrome library' })

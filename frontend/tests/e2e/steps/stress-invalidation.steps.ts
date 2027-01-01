@@ -95,14 +95,14 @@ When('the pilot reloads during preparation', async ({ page }) => {
   await payload.blur()
   await performance(page).getByLabel('Temperature (°C)', { exact: true }).fill('11')
   await expect.poll(() => briefingRawValues(page, 'Takeoff')).toContain('241.0 m')
-  // No settling wait: the autosave debounce is still pending when the page is left.
+  // No settling wait: pending saves are written when the page is left.
   await page.reload()
 })
 
-Then('the saved runway and the latest preparation entries return', async ({ page, $testInfo }) => {
+Then('the latest runway and preparation entries return', async ({ page, $testInfo }) => {
   // The banner marks the finished restore; entry fields are empty before it.
   await expect(page.getByTestId('restored-draft-banner')).toBeVisible()
-  await expect(runway(page).getByLabel('Runway designator', { exact: true })).toHaveValue('18')
+  await expect(runway(page).getByLabel('Runway designator', { exact: true })).toHaveValue('27')
   await expect(performance(page).getByLabel('Temperature (°C)', { exact: true })).toHaveValue('11')
   await expect(page.getByRole('textbox', { name: 'Synthetic payload', exact: true })).toHaveValue('120')
   await expect.poll(() => briefingRawValues(page, 'Takeoff')).toContain('241.0 m')
