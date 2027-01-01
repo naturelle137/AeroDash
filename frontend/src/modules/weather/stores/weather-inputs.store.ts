@@ -106,13 +106,21 @@ function defineWeatherInputsStore(id: string) {
     }
     /** Values dropped because the report belonged to a former aerodrome of this leg; never stored. */
     const removed = ref<{ station: string; fields: WeatherField[] } | null>(null)
-    /** Removes every value retrieved for another station than `station`. Values the pilot typed stay. */
-    function dropForeignValues(station: string | undefined): void {
+    /** Removes every value retrieved for another station than the given ones. Values the pilot typed stay. */
+    function dropForeignValues(...stations: (string | undefined)[]): void {
+      const kept = stations.flatMap((station) => station ? [station.toUpperCase()] : [])
+      dropWhere((from) => !kept.includes(from))
+    }
+    /** Removes the values of a station the pilot no longer uses for this aerodrome. */
+    function dropStationValues(station: string): void {
+      dropWhere((from) => from === station.toUpperCase())
+    }
+    function dropWhere(isForeign: (station: string) => boolean): void {
       const fields: WeatherField[] = []
       let former = ''
       const foreign = (source: string | null) => {
         const from = source === null ? null : retrievedStation(source)
-        if (from === null || from === station?.toUpperCase()) return false
+        if (from === null || !isForeign(from)) return false
         former = from
         return true
       }
@@ -171,7 +179,7 @@ function defineWeatherInputsStore(id: string) {
     /** METAR, TAF and model wind directions are true; a typed one has the reference the pilot chose. */
     const effectiveWindReference = computed<WindReference>(() => windFieldSource('windDirection') !== null ? 'true' : windReference.value)
 
-    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, otherWinds, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, setWind, copyRetrieved, clear, removed, dropForeignValues, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
+    return { temperature, temperatureUnit, setTemperatureUnit, wind, windReference, effectiveWindReference, otherWinds, qnh, sources, verified, currentMetar, currentMetarWind, metarReport, tafReport, setWind, copyRetrieved, clear, removed, dropForeignValues, dropStationValues, sourceOf, windFieldSource, setWindUnit, setQnhUnit }
   })
 }
 

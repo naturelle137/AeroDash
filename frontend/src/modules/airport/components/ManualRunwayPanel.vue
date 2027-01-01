@@ -17,6 +17,8 @@ import {
   daysToDeclaredEffect,
   runwayFreshness,
   validateManualRunway,
+  normalizeIcaoInput,
+  type ManualRunwayRecord,
   MAX_AIRPORT_NAME_LENGTH,
   MAX_DESIGNATOR_LENGTH,
   isDampGrassCondition,
@@ -31,7 +33,7 @@ import {
   type ManualRunwayField,
   type ObstacleField,
 } from '@/core/logic/manual-runway'
-import { findAerodrome } from '@/core/logic/aerodrome-library'
+import { findAerodrome, isSameAerodromeIdentity } from '@/core/logic/aerodrome-library'
 import { useManualRunwayStore } from '../stores/manual-runway.store'
 import { loadAirportSources, saveAirportSources } from '../services/airport-source.repository'
 
@@ -76,6 +78,25 @@ const visibleRecent = computed(() => runway.recent.filter((record) =>
 ).sort((a, b) => recentOrder.value === 'expiry' || recentOrder.value === 'effective'
   ? (a.runway[recentOrder.value === 'expiry' ? 'expiryDate' : 'effectiveDate'] ?? '9999-99-99').localeCompare(b.runway[recentOrder.value === 'expiry' ? 'expiryDate' : 'effectiveDate'] ?? '9999-99-99')
   : 0))
+/** The station belongs to the aerodrome, so it is shown with its first listed direction only. */
+const stationRows = computed(() => new Set(visibleRecent.value.filter((record, index, list) => list.findIndex((other) => isSameAerodromeIdentity(other.runway, record.runway)) === index)))
+const stationDrafts = ref<Record<string, string>>({})
+const stationRejected = ref('')
+function saveStation(record: ManualRunwayRecord): void {
+  const key = record.runway.aerodrome
+  const typed = stationDrafts.value[key] ?? ''
+  const value = normalizeIcaoInput(typed)
+  if (value === null || value === record.runway.icao || !runway.setWeatherStation(record.runway, value)) {
+    stationRejected.value = key
+    return
+  }
+  stationRejected.value = ''
+  delete stationDrafts.value[key]
+}
+function removeStation(record: ManualRunwayRecord): void {
+  if (runway.setWeatherStation(record.runway, null)) delete stationDrafts.value[record.runway.aerodrome]
+  stationRejected.value = ''
+}
 const sourceRevision = ref(0)
 const sourceText = ref('')
 const sourceSaveStatus = ref<'saved' | 'invalid' | 'unavailable' | 'cancelled' | null>(null)
@@ -314,6 +335,15 @@ if (!runway.loaded) runway.load()
         <p v-if="!runway.automaticDate">{{ t('apt.recent.deviceStatus', { today: formatWhen(runway.today), status: freshnessLabels[runwayFreshness(record.runway, runway.today)] }) }}</p>
         <p v-if="!runway.automaticDate && runwayFreshness(record.runway, runway.assessmentDate) !== runwayFreshness(record.runway, runway.today)"><strong>{{ t('apt.recent.differBold') }}</strong> {{ t('apt.recent.differTail') }}</p>
         <p>{{ t('apt.recent.sourceLine', { source: record.runway.source || t('apt.unknown'), effective: formatWhen(record.runway.effectiveDate ?? '') || t('apt.unknown'), expiry: formatWhen(record.runway.expiryDate ?? '') || t('apt.unknown') }) }}</p>
+        <details v-if="stationRows.has(record)" class="weather-station">
+          <summary>{{ record.runway.weatherStation ? t('apt.station.summary', { station: record.runway.weatherStation }) : t('apt.station.none') }}</summary>
+          <form @submit.prevent="saveStation(record)">
+            <label>{{ t('apt.station.label', { aerodrome: record.runway.aerodrome }) }}<input v-model="stationDrafts[record.runway.aerodrome]" type="text" maxlength="4" autocomplete="off" @input="stationRejected = ''" /></label>
+            <button type="submit">{{ t('apt.station.save') }}</button>
+            <button v-if="record.runway.weatherStation" type="button" @click="removeStation(record)">{{ t('apt.station.remove') }}</button>
+          </form>
+          <p v-if="stationRejected === record.runway.aerodrome" class="field-error" role="alert">{{ t('wx.station.invalid') }}</p>
+        </details>
         <p>{{ t('apt.days.effect', { days: dEffect(record.runway, runway.assessmentDate) }) }}</p>
         <p>{{ t('apt.days.expiry', { days: dExpiry(record.runway, runway.assessmentDate) }) }}</p>
         <p v-if="!runway.automaticDate">{{ t('apt.days.device', { today: formatWhen(runway.today), effect: dEffect(record.runway, runway.today), expiry: dExpiry(record.runway, runway.today) }) }}</p>
@@ -663,6 +693,12 @@ select:disabled { opacity: .6; }
 .field-error::before { content: '⚠ '; }
 .obstacle-row { display: grid; gap: .5rem; padding-bottom: .75rem; border-bottom: 1px dashed var(--color-border); }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.weather-station { margin-bottom: .5rem; }
+.weather-station summary { min-height: 44px; display: flex; align-items: center; }
+.weather-station form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; }
+.weather-station label { display: grid; gap: .25rem; min-width: 0; }
+.weather-station input { width: 7rem; text-transform: uppercase; }
+.weather-station button { margin: 0; }
 .recent-runways { list-style: none; padding: 0; display: grid; gap: .75rem; overflow-wrap: anywhere; }
 #recent-order { max-width: 100%; }
 button { cursor: pointer; font-weight: 600; }
