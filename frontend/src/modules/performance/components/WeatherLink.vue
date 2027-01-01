@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
 import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
-import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { openSavedRunway } from '@/modules/airport/composables/open-saved-runway'
 const props = defineProps<{ target: string; runway?: ManualRunwayRecord | null }>()
 async function jump(): Promise<void> {
-  if (props.runway && !useManualRunwayStore().editLibrary(props.runway)) return
+  if (props.runway && !await openSavedRunway(props.runway)) return
   await nextTick()
   const field = document.getElementById(props.target)
   // A field inside a folded section is only reachable once its sections are open.

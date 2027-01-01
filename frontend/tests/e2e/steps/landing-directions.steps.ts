@@ -77,6 +77,10 @@ Given('the pilot enters alternate {string} with level runways {string} and {stri
   await page.locator('#fe-alternate-fuel').fill(fuel)
 })
 
+Given('the pilot enters alternate aerodrome {string} with level runways {string} and {string}, LDA {string} m each', async ({ page }, icao: string, first: string, second: string, lda: string) => {
+  await enterDirections(page, 'alternate', icao, first, second, lda)
+})
+
 Given('the pilot enters destination {string} with level {string} runways {string} and {string}, LDA {string} m each', async ({ page }, icao: string, condition: string, first: string, second: string, lda: string) => {
   await enterDirections(page, 'destination', icao, first, second, lda, condition)
 })
@@ -183,4 +187,31 @@ Then('the briefing pack landing directions are captured as {string}', async ({ p
 
 Then('the briefing pack states the appendix for {string}', async ({ page }, title: string) => {
   await expect(page.getByRole('dialog', { name: 'Briefing Pack preview' }).getByRole('region', { name: title })).toHaveCount(1)
+})
+
+Given('the pilot enters destination {string} runway {string} without a slope', async ({ page }, icao: string, designator: string) => {
+  const flight = page.locator('#prep-card-flight')
+  const form = page.getByRole('form', { name: 'Manual runway' })
+  await flight.getByTestId('flight-new-destination').click()
+  await form.locator('#manual-runway-icao').fill(icao)
+  await form.locator('#manual-runway-designator').fill(designator)
+  await form.locator('#manual-runway-bearing').fill(String(Number(designator) * 10))
+  await form.locator('#manual-runway-bearing-reference').selectOption('true')
+  await form.locator('#manual-runway-tora').fill('900')
+  await form.locator('#manual-runway-lda').fill('900')
+  await form.locator('#manual-runway-slope').fill('')
+  await form.locator('#manual-runway-slope-direction').selectOption('')
+  await form.locator('#manual-runway-elevation').fill('300')
+  await form.locator('#manual-runway-surface-type').selectOption('paved')
+  await form.locator('#manual-runway-surface-condition').selectOption('dry')
+  await saveRunwayInputs(form)
+  await expect(flight.locator('#flight-destination option:checked')).toHaveText(`${icao} runway ${designator}`)
+})
+
+Then('the landing pairs read {string}', async ({ page }, text: string) => {
+  for (const id of ['ld', 'lr']) await expect(view(page).getByTestId(`decision-row-runway-${id}`)).toContainText(text)
+})
+
+When('the pilot follows the missing landing roll', async ({ page }) => {
+  await view(page).getByTestId('decision-row-runway-lr').getByRole('link').click()
 })

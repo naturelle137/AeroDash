@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick } from 'vue'
+import { computed } from 'vue'
 import type { ManualRunwayRecord } from '@/core/logic/manual-runway'
-import { useManualRunwayStore } from '@/modules/airport/stores/manual-runway.store'
+import { openSavedRunway } from '@/modules/airport/composables/open-saved-runway'
 import type { DisplayBlock } from '../services/decision-view-format'
 
 /** The rows of one decision block, shared by the Summary and the answer lines. */
@@ -12,10 +12,7 @@ const prefix = computed(() => (props.answer ? 'answer' : 'decision'))
 /** Focuses the input a missing row names, or its section when the input has no id of its own. */
 async function goTo(anchor: string, runway?: ManualRunwayRecord): Promise<void> {
   // A runway other than the current one is opened for editing first, so that its field exists.
-  if (runway) {
-    if (!useManualRunwayStore().editLibrary(runway)) return
-    await nextTick()
-  }
+  if (runway && !await openSavedRunway(runway)) return
   const target = document.getElementById(anchor)
   if (!target) return
   // The input may sit in a closed fold such as More tools.
