@@ -2,18 +2,22 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { _resetFleetDbHandleForTest } from '@/modules/aircraft/services/fleet.repository'
 import PrivacyView from '@/views/PrivacyView.vue'
 import { MANUAL_RUNWAY_STORAGE_KEY } from '../services/manual-runway.repository'
 import { useManualRunwayStore } from './manual-runway.store'
 
 beforeEach(() => {
+  // The declared expiry dates below are fixed, so the clock is too.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T12:00:00.000Z') })
   Object.defineProperty(globalThis, 'indexedDB', { value: new IDBFactory(), configurable: true })
   _resetFleetDbHandleForTest()
   localStorage.clear()
   setActivePinia(createPinia())
 })
+
+afterEach(() => { vi.useRealTimers() })
 
 // Synthetic values only; no published aerodrome declaration.
 function enter(store: ReturnType<typeof useManualRunwayStore>) {
