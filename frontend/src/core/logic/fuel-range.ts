@@ -177,12 +177,15 @@ export function calculateFuelRange(input: unknown): FuelRangeResult {
     // The same per-mass limits the Summary shows; the calculation alone does not flag every CG outside them.
     if (!envelopeLimitsAtMass(base.envelope as EnvelopePoint[], base.graphType, point.mass, point)?.inside) kinds.add('cg')
     if (data.maxLandingMassKg !== null) {
+      // A trip longer than the fuel aboard still lands no lighter than with all usable fuel burned.
+      const usableFuelKg = usableKg.reduce((sum, kg) => sum + kg, 0) - taxiKg
       const arrival = calculateTripArrival({
         takeoffMassKg: point.mass,
-        usableFuelKg: usableKg.reduce((sum, kg) => sum + kg, 0) - taxiKg,
-        tripFuelKg: data.tripFuelKg,
+        usableFuelKg,
+        tripFuelKg: Math.min(data.tripFuelKg, usableFuelKg),
       })
-      if (arrival.ok && arrival.arrivalMassKg > data.maxLandingMassKg) kinds.add('landing')
+      if (!arrival.ok) return null
+      if (arrival.arrivalMassKg > data.maxLandingMassKg) kinds.add('landing')
     }
     limits.push(...[...kinds].map((kind) => ({ kind })))
     return limits.sort((a, b) => FUEL_RANGE_LIMITS.indexOf(a.kind) - FUEL_RANGE_LIMITS.indexOf(b.kind))

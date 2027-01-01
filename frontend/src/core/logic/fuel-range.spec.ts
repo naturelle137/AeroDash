@@ -78,6 +78,15 @@ describe('possible tank loads (REQ-FE-068 to REQ-FE-071)', () => {
     expect(result.maxLimit).toEqual({ kind: 'landing' })
   })
 
+  it('finds no amount when the mass without usable fuel exceeds the landing mass', () => {
+    // 680 kg with no usable fuel; loads holding less than the 30 kg trip fuel burn only what they hold.
+    const result = range(input({ maxLandingMassKg: 670, tripFuelKg: 30 }))
+    expect(result.max).toBeNull()
+    expect(result.maxLimit).toEqual({ kind: 'landing' })
+    // A landing limit that fits keeps its maximum.
+    expect(range(input({ maxLandingMassKg: 700, tripFuelKg: 30 })).max!.total).toBe(60)
+  })
+
   it('names the tank limit', () => {
     const result = range(input({ tank: { limit: 120 } }))
     expect(result.max!.total).toBe(120)
@@ -136,6 +145,16 @@ describe('possible tank loads (REQ-FE-068 to REQ-FE-071)', () => {
     expect(range(limited).maxLimit).toEqual({ kind: 'tank', station: 2 })
   })
 
+  it('finds no amount for several tanks above the landing mass without usable fuel', () => {
+    // 680 kg zero fuel, burned tank by tank along the sequence.
+    for (const tripFuelKg of [30, 100, 500]) {
+      const result = range(pair({ maxLandingMassKg: 670, tripFuelKg }))
+      expect(result.max).toBeNull()
+      expect(result.maxLimit).toEqual({ kind: 'landing' })
+    }
+    expect(range(pair({ maxLandingMassKg: 700, tripFuelKg: 30 })).max!.total).toBe(50)
+  })
+
   it('shows both ends when the CG limit also sets a minimum', () => {
     // Front tank at 1 m burns first. A notch in the envelope is crossed by that leg for a middle range only,
     // so more fuel passes above it again. (With one tank every smaller load lies on the burn path of a larger one.)
@@ -186,9 +205,10 @@ describe('possible tank loads (REQ-FE-068 to REQ-FE-071)', () => {
       const forward = random(1.95, 2.08)
       const options: Options = {
         mtom: random(720, 900), forward, aft: forward + random(0.02, 0.3), arm: random(1.6, 3),
-        taxiFuelKg: random(0, 6), tripFuelKg: random(0, 40),
+        taxiFuelKg: random(0, 6), tripFuelKg: random(0, 150),
         maxRampMassKg: run % 3 === 0 ? random(720, 910) : null,
-        maxLandingMassKg: run % 4 === 0 ? random(700, 850) : null,
+        // 680 kg without usable fuel: some landing limits lie below it.
+        maxLandingMassKg: run % 2 === 0 ? random(660, 800) : null,
       }
       const value = input(options)
       const feasible = (load: number) => {
@@ -200,19 +220,20 @@ describe('possible tank loads (REQ-FE-068 to REQ-FE-071)', () => {
         return off.violations.length === 0
           && !!envelopeLimitsAtMass(value.base.envelope.map((p) => ({ ...p })), 'arm', point.mass, point)?.inside
           && loaded.takeoffCenterOfGravityPoint.mass <= (value.maxRampMassKg ?? (taxi > 0 || value.maxRampMassKg === null ? options.mtom! : Infinity))
-          && (value.maxLandingMassKg === null || value.tripFuelKg > load - 10 - taxi || point.mass - value.tripFuelKg <= value.maxLandingMassKg)
+          // A trip longer than the fuel aboard lands with no usable fuel left.
+          && (value.maxLandingMassKg === null || point.mass - Math.min(value.tripFuelKg, load - 10 - taxi) <= value.maxLandingMassKg)
       }
       // Every whole step from empty (10 kg unusable) to far above any limit here.
       const whole: number[] = []
       for (let load = 10; load <= 400; load++) if (feasible(load)) whole.push(load)
       const result = range(value)
-      kinds.add(result.max ? result.maxLimit.kind : 'none')
+      kinds.add(result.max ? result.maxLimit.kind : `none:${result.maxLimit.kind}`)
       const top = whole.at(-1) ?? null
       let bottom = top
       while (bottom !== null && whole.includes(bottom - 1)) bottom--
       expect([result.max?.total ?? null, result.max ? result.min?.total ?? 10 : null], `run ${run}`).toEqual([top, bottom])
       expect(feasible((top ?? 9) + 1), `run ${run}`).toBe(false)
     }
-    expect([...kinds]).toEqual(expect.arrayContaining(['mtom', 'cg', 'none']))
+    expect([...kinds]).toEqual(expect.arrayContaining(['mtom', 'cg', 'landing', 'none:cg', 'none:landing']))
   }, 60_000)
 })

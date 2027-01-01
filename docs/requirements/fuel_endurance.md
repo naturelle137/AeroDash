@@ -415,7 +415,7 @@ When the pilot saves the fuel entries as the aircraft's usual values, the system
 
 When the fuel a flight needs is known, the system shall state on the Fuel step the needed tank load, rounded up, beside the largest tank load within every limit, rounded down, naming the limit that one display step more breaks.
 
-**Status:** Implemented. Limits: ramp mass, MTOM, maximum zero-fuel mass, landing mass, CG, tank, station and fuel table. CG is judged as on the Summary: takeoff and the burn path to empty tanks. Both figures are tank loads in the tank unit, unusable fuel included. The step is 1 kg, lb or L, and 0.1 gal. Tests: `frontend/src/core/logic/fuel-range.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelRangeLine.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/fuel-for-load.feature`.
+**Status:** Implemented. Limits: ramp mass, MTOM, maximum zero-fuel mass, landing mass, CG, tank, station and fuel table. CG is judged as on the Summary: takeoff and the burn path to empty tanks. Landing mass is takeoff mass less the trip fuel, at most the usable fuel after taxi. Both figures are tank loads in the tank unit, unusable fuel included. The step is 1 kg, lb or L, and 0.1 gal. Tests: `frontend/src/core/logic/fuel-range.spec.ts`, `frontend/src/modules/fuel-endurance/components/FuelRangeLine.int.spec.ts`, `frontend/tests/e2e/features/phase-b-flight-preparation/fuel-for-load.feature`.
 
 ### REQ-FE-069: Fuel minimum and no fit
 
