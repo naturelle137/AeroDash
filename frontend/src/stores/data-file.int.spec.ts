@@ -8,7 +8,7 @@ import { wipeAllLocalData, exportAllProfiles, serializeBulkExport } from '@/modu
 import { useFleetStore } from '@/modules/aircraft/stores/fleet.store'
 import { loadRestoredSignoffs } from '@/modules/aircraft/services/restored-signoff'
 import { createManualRunwayRecord, verifyManualRunwayRecord } from '@/core/logic/manual-runway'
-import { groupRunwayRecords, recoverAerodromes, serializeAerodromes, aerodromeRecords } from '@/core/logic/aerodrome-library'
+import { groupRunwayRecords, recoverAerodromes, serializeAerodromes, aerodromeRecords, setWeatherStation } from '@/core/logic/aerodrome-library'
 import { emptyFlightPlan } from '@/modules/flight-plan/services/flight-plan.repository'
 import type { AircraftProfile } from '@/core/adapters/aircraft.schema'
 import { dataDigest, exportPersonalData } from './personal-data-export'
@@ -400,5 +400,38 @@ describe('the preview names what the restore drops', () => {
     await deviceA()
     const file = await altered(await save(), (body) => { body.omissions = ['Unreadable aircraft profile'] })
     expect((await parseDataFile(file)).omissions).toEqual(['Unreadable aircraft profile'])
+  })
+})
+
+describe('the weather station of an aerodrome', () => {
+  function pickStation() {
+    const library = recoverAerodromes(localStorage.getItem(LIBRARY))!
+    localStorage.setItem(LIBRARY, serializeAerodromes(setWeatherStation(library, { aerodrome: 'EDAA', icao: 'EDAA' }, 'ZZZM')!))
+    localStorage.setItem(RUNWAY, JSON.stringify({ ...stored(RUNWAY), runway: { ...stored(RUNWAY).runway, weatherStation: 'ZZZM' } }))
+  }
+  const stations = () => aerodromeRecords(recoverAerodromes(localStorage.getItem(LIBRARY))!).map((record) => record.runway.weatherStation)
+
+  it('travels with the data copy to an empty device', async () => {
+    await deviceA()
+    pickStation()
+    const file = await save()
+    await emptyDevice()
+    await restore(file)
+    expect(stations()).toEqual(['ZZZM', undefined, undefined])
+    expect(stored(RUNWAY).runway.weatherStation).toBe('ZZZM')
+    expect((await planRestore(await parseDataFile(file))).items.every((item) => item.state === 'same')).toBe(true)
+  })
+
+  it('is a difference the pilot decides when only one side has it', async () => {
+    await deviceA()
+    const without = await save()
+    pickStation()
+    const seen = await planRestore(await parseDataFile(without))
+    expect(seen.items.find((item) => item.key === 'aerodrome:edaa')?.state).toBe('conflict')
+    await restore(without)
+    expect(stations()[0]).toBe('ZZZM')
+    await restore(without, { 'aerodrome:edaa': 'file' })
+    expect(stations()).toEqual([undefined, undefined, undefined])
+    expect(stored(RUNWAY).runway.weatherStation).toBeUndefined()
   })
 })

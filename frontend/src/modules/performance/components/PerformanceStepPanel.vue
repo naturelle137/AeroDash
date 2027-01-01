@@ -22,6 +22,7 @@ const { declaredSlopes, effectiveSlope, missingVariationOf, temperature, tempera
 const { t } = useI18n()
 const temperaturePlaceholder = computed(() => (temperatureResolved.value.source === 'weather' || temperatureResolved.value.source === 'metar' ? `${temperatureResolved.value.value} ${temperatureResolved.value.unit}` : ''))
 const runwayCurrent = computed(() => useManualRunwayStore().current !== null)
+const departureRecord = computed(() => useManualRunwayStore().saved)
 const validationNotifications = computed(() => useNotificationsStore().byModule.performance.filter(note => note.id === 'ERR-SYS-001'))
 const MANUAL_CORRECTION_KEYS = ['windFactor', 'windAddend', 'windSource', 'surfaceFactor', 'surfaceAddend', 'surfaceSource', 'slopeFactor', 'slopeAddend', 'slopeSource'] as const
 const hasManualCorrections = (operation: 'takeoff' | 'landing') => MANUAL_CORRECTION_KEYS.some(key => String(corrections[operation][key] ?? '').trim() !== '')
@@ -80,7 +81,7 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
       <button v-else type="button" @click="temperatureConfirmation.confirm()">{{ t('perf.step.temperatureConfirm', { value: temperatureResolved.value.trim(), unit: temperatureResolved.unit }) }}</button>
     </div>
     <p v-for="operation in OPERATIONS.filter(op => weatherOnPage && missingVariationOf(op))" :key="`variation-${operation}`" class="used-headwind" role="alert">
-      <WeatherLink target="manual-runway-variation" :runway="operation === 'landing' ? step.destinationLeg.value?.record : undefined">{{ t('perf.step.enterVariation', { aerodrome: missingVariationOf(operation) ?? '' }) }}</WeatherLink> {{ t('perf.step.toDeriveWind', { op: operationLower(operation) }) }}
+      <WeatherLink target="manual-runway-variation" :runway="(operation === 'landing' ? step.destinationLeg.value?.record : undefined) ?? departureRecord">{{ t('perf.step.enterVariation', { aerodrome: missingVariationOf(operation) ?? '' }) }}</WeatherLink> {{ t('perf.step.toDeriveWind', { op: operationLower(operation) }) }}
     </p>
     <component :is="weatherOnPage ? AdvancedSection : 'div'" v-bind="weatherOnPage ? { summary: t('perf.overrides.summary'), stack: true } : {}" class="step-inputs" :class="weatherOnPage ? 'step-inputs--folded' : 'step-inputs--plain'" :data-testid="weatherOnPage ? 'performance-overrides' : undefined" :data-reveal-active="weatherOnPage ? '' : undefined">
     <AdvancedSection :summary="t('perf.step.temperatureOverride')" :active="temperatureResolved.source === 'manual'" :start-open="!weatherOnPage">
@@ -98,7 +99,7 @@ const listedNotifications = computed(() => presentation.value.notifications.filt
         {{ t('perf.step.slopeLower') }} <strong>{{ line.slope }}</strong>
       </p>
       <p v-for="operation in OPERATIONS.filter(op => !weatherOnPage && missingVariationOf(op))" :key="`variation-${operation}`" class="used-headwind" role="alert">
-        <WeatherLink target="manual-runway-variation" :runway="operation === 'landing' ? step.destinationLeg.value?.record : undefined">{{ t('perf.step.enterVariation', { aerodrome: missingVariationOf(operation) ?? '' }) }}</WeatherLink> {{ t('perf.step.toDeriveWind', { op: operationLower(operation) }) }}
+        <WeatherLink target="manual-runway-variation" :runway="(operation === 'landing' ? step.destinationLeg.value?.record : undefined) ?? departureRecord">{{ t('perf.step.enterVariation', { aerodrome: missingVariationOf(operation) ?? '' }) }}</WeatherLink> {{ t('perf.step.toDeriveWind', { op: operationLower(operation) }) }}
       </p>
       <AdvancedSection :summary="t('perf.step.advancedOverride')" :active="(['takeoff', 'landing'] as const).some(op => !!corrections[op].headwind.trim() || !!corrections[op].slope.trim())">
         <div v-for="operation in (['takeoff', 'landing'] as const)" :key="operation">

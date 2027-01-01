@@ -30,6 +30,8 @@ const severityText = (severity: string) => severity in SEVERITY_KEYS ? t(SEVERIT
 const ENERGY_LIMIT_ROWS = ['Estimated remaining energy', 'Difference to reserve floor']
 const windLimitsNote = computed(() => packText(WIND_LIMITS_NOT_CHECKED_NOTE))
 const refName = (reference: string) => t(reference === 'true' ? 'bp.ref.true' : reference === 'magnetic' ? 'bp.ref.magnetic' : 'bp.ref.notStated')
+const legWindTitle = (leg: { role: 'destination' | 'alternate'; place: string }) =>
+  `${t('bp.wind.limits')} · ${t(leg.role === 'destination' ? 'bp.role.destination' : 'bp.role.alternate')} ${leg.place}`.trim()
 const windRefText = (reference: string) => t(reference === 'true' ? 'bp.wind.refTrue' : reference === 'magnetic' ? 'bp.wind.refMagnetic' : 'bp.wind.refNone')
 const runwayRefText = (reference: string | undefined) => reference === 'true' ? t('bp.ref.true') : reference === 'magnetic' ? t('bp.ref.magnetic') : t('bp.wind.runwayRefNone')
 const baseRow = (operation: string, label: string) => page.value?.performance?.groups.find(group => group.id === operation)?.rows.find(row => row.label === label)
@@ -322,6 +324,11 @@ onBeforeUnmount(() => {
             <section v-if="page.wind?.notifications.length" :aria-label="t('bp.wind.advisories')">
               <p v-for="(note, index) in page.wind.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
             </section>
+            <section v-for="leg in page.legWinds" :key="leg.role" :aria-label="legWindTitle(leg)">
+              <h3>{{ legWindTitle(leg) }}</h3>
+              <p v-if="leg.notChecked" class="briefing-warning">{{ t('bp.wind.notChecked', { reason: leg.notChecked.replace(/\.$/, ''), note: windLimitsNote }) }}</p>
+              <p v-for="(note, index) in leg.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
+            </section>
             <p v-for="(note, index) in page.notifications" :key="index" class="briefing-warning">{{ noteText(note) }}</p>
             <section v-if="annotations?.length" :aria-label="t('bp.notes.label')">
               <h2>{{ t('bp.notes.heading') }}</h2>
@@ -400,6 +407,11 @@ onBeforeUnmount(() => {
           <section v-if="page.windLimitsNotChecked" :aria-label="t('bp.wind.notCheckedLabel')">
             <h2>{{ t('bp.wind.limits') }}</h2>
             <p class="briefing-warning">{{ t('bp.wind.notChecked', { reason: page.windLimitsNotChecked, note: windLimitsNote }) }}</p>
+          </section>
+          <section v-for="leg in page.legWinds" :key="leg.role" :aria-label="legWindTitle(leg)">
+            <h3>{{ legWindTitle(leg) }}</h3>
+            <p v-if="leg.notChecked" class="briefing-warning">{{ t('bp.wind.notChecked', { reason: leg.notChecked.replace(/\.$/, ''), note: windLimitsNote }) }}</p>
+            <p v-for="(note, index) in leg.notifications" :key="index" class="briefing-warning" :class="{ 'briefing-critical': note.severity === 'CRITICAL' }">{{ severityText(note.severity) }}: {{ noteText(note) }}</p>
           </section>
           <section v-if="page.wind" :aria-label="t('bp.wind.label')">
             <h2>{{ t('bp.wind.label') }}</h2>

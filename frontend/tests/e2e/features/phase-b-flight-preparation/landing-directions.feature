@@ -103,3 +103,18 @@ Feature: A landing pair for each runway direction of the destination and alterna
       | width |
       | 1440  |
       | 390   |
+
+  @e2e @REQ-UI-081
+  Scenario Outline: A destination without a slope asks for the slope at that runway
+    Given the pilot selects manual configuration "s9"
+    And the pilot enters destination "LOWS" runway "15" without a slope
+    When the pilot views Flight Preparation <width> pixels wide
+    Then the landing pairs read "missing: landing runway slope"
+    And the landing directions are captured as "slope-missing-<width>"
+    When the pilot follows the missing landing roll
+    Then the slope of runway "15" is ready to be entered
+
+    Examples:
+      | width |
+      | 1440  |
+      | 390   |

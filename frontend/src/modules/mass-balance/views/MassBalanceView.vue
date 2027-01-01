@@ -91,10 +91,13 @@ import ForecastSelection from '@/modules/weather/components/ForecastSelection.vu
 import FlightTimes from '@/modules/flight-plan/components/FlightTimes.vue'
 import { plannedTimes } from '@/modules/flight-plan/services/planned-times'
 import { describeSource, observationMisfit, weatherMarkLine } from '@/modules/weather/plan-time'
+import { stationNote } from '@/modules/weather/station-note'
+import { withWeatherStation } from '@/core/logic/aerodrome-library'
 import { parseDecimalNumber } from '@/core/logic/decimal-text'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import UndoToast from '@/shared/components/UndoToast.vue'
 import NewPreparationAction from '@/shared/components/NewPreparationAction.vue'
+import { assessLegWindLimits } from '@/core/logic/wind-limits'
 import { computeWindComponents, correctionWindComponents, runwayWindReferences, type WindComponentInput } from '@/core/logic/wind-components'
 import FlightPrepPerformance from '@/modules/performance/components/FlightPrepPerformance.vue'
 import { usePerformanceStep, type PerformanceStepContext } from '@/modules/performance/composables/performance-step'
@@ -851,7 +854,8 @@ const unavailableAssessments = computed(() => [
   ...(!store.lastResult || store.hasErrorNotification || !performanceContext.value.ready ? [translate('mb.card.mb', undefined, 'en')] : []),
   ...((isElectric.value ? electricPlanning.presentation.value.reason : fuelPlanning.presentation.value.reason) ? [translate(isElectric.value ? 'mb.card.energy' : 'mb.card.fuel', undefined, 'en')] : []),
   ...performanceStep.presentation.value.groups.filter(group => group.status !== 'success').map(group => `${group.title} performance`),
-  ...(performanceContext.value.profile?.windLimits?.length && !windCompared.value ? ['Wind limits'] : []),
+  ...(performanceContext.value.profile?.windLimits?.length && (!windCompared.value
+    || performanceStep.windLimitLegs.value.some(leg => assessLegWindLimits(leg, performanceContext.value.profile?.windLimits).notChecked)) ? ['Wind limits'] : []),
 ])
 const draftStore = useFlightPrepDraftStore()
 const flightPrepDraft = useFlightPrepDraft(fuelPlanning, performanceStep, electricPlanning)
@@ -928,6 +932,7 @@ const decisionBlocks = computed(() => {
   const declared = runwayStore.current?.record.runway
   const runwayLabel = presentation.runway.status === 'declared' ? presentation.runway.label : null
   const destination = step.destinationLeg.value
+  const departureRecord = runwayStore.saved
   // Indicator and designator, as for the landing: the aerodrome's full name is in the appendix.
   const runwayName = runwayLabel && declared ? `${declared.aerodrome} ${declared.designator}` : runwayLabel
   const massLine = (id: 'takeoff' | 'landing') => presentation.groups.find(g => g.id === id)?.mass?.split(' — ')[0]
@@ -962,9 +967,11 @@ const decisionBlocks = computed(() => {
     ...(factor('takeoff') || factor('landing') ? [t('mb.decision.safetyFactor', { takeoff: factor('takeoff') ?? '–', landing: factor('landing') ?? '–' })] : []),
   ]
   /** Says per aerodrome which retrieved values are forecast and which only observed. */
-  const markLines = (place: string | null | undefined, weather: typeof destinationWeather, time: number | null, fallback?: Parameters<typeof weatherMarkLine>[2]) => {
-    const marks = place ? weatherMarkLine(weather, time, fallback) : null
-    return marks ? [t('mb.decision.weatherMarks', { place: place!, marks })] : []
+  const markLines = (runway: { aerodrome: string; icao?: string } | undefined, weather: typeof destinationWeather, time: number | null, fallback?: Parameters<typeof weatherMarkLine>[2]) => {
+    if (!runway) return []
+    const marks = weatherMarkLine(weather, time, fallback)
+    const station = stationNote(weather, runway)
+    return [...(marks ? [t('mb.decision.weatherMarks', { place: runway.aerodrome, marks })] : []), ...(station ? [station] : [])]
   }
   // What Performance takes from the current METAR while nothing is entered is an observation too.
   const oat = step.temperatureResolved.value
@@ -976,8 +983,8 @@ const decisionBlocks = computed(() => {
     ...(windFallback ? { wind: windFallback.time } : {}),
   }
   const weatherLines = [
-    ...markLines(declared?.aerodrome, weatherInputs, flightTimes.value.departure, departureFallback),
-    ...(destination && !flightPlan.local ? markLines(flightPlan.destination?.runway.aerodrome, destinationWeather, flightTimes.value.arrival) : []),
+    ...markLines(declared, weatherInputs, flightTimes.value.departure, departureFallback),
+    ...(destination && !flightPlan.local ? markLines(flightPlan.destination?.runway, destinationWeather, flightTimes.value.arrival) : []),
   ]
   const assumed = (['takeoff', 'landing'] as const).flatMap((op) => {
     const text = step.assumedConditions.value[op]
@@ -998,7 +1005,7 @@ const decisionBlocks = computed(() => {
       ...(mass?.status === 'ready' ? [t(role === 'destination' ? 'mb.decision.landingMass' : 'mb.decision.alternateMass', role === 'destination' ? { value: massText(mass.massKg) } : { mass: massText(mass.massKg) })] : []),
       ...(corrected?.status === 'applied' ? [t('mb.decision.alternateFactor', { value: corrected.safetyFactor.split(' ')[0] ?? '' })] : []),
     ]
-    const marks = id === 'alternate-landing' ? markLines(flightPlan.alternate?.runway.aerodrome, alternateWeather, flightTimes.value.alternate) : []
+    const marks = id === 'alternate-landing' ? markLines(flightPlan.alternate?.runway, alternateWeather, flightTimes.value.alternate) : []
     return {
       id, role, place,
       ldaM: landing?.ldaM ?? null,
@@ -1028,12 +1035,15 @@ const decisionBlocks = computed(() => {
     entries: {
       pressureAltitudeReady: step.pa.resolution.value.status === 'ready',
       temperature: step.temperatureResolved.value.value,
-      headwind: { takeoff: step.corrections.takeoff.headwind, landing: step.corrections.landing.headwind },
-      slope: { takeoff: step.corrections.takeoff.slope, landing: step.corrections.landing.slope },
+      // The values the calculation uses, typed or derived, so a row names only what is really absent.
+      headwind: { takeoff: step.effectiveHeadwind('takeoff'), landing: step.effectiveHeadwind('landing') },
+      slope: { takeoff: step.effectiveSlope('takeoff'), landing: step.effectiveSlope('landing') },
     },
+    ...(departureRecord ? { departureRunway: departureRecord } : {}),
+    ...(destination ? { landingRunway: destination.record } : {}),
     missingVariation: {
-      takeoff: step.missingVariationOf('takeoff') ? { aerodrome: step.missingVariationOf('takeoff')! } : null,
-      landing: step.missingVariationOf('landing') ? { aerodrome: step.missingVariationOf('landing')!, ...(destination ? { runway: destination.record } : {}) } : null,
+      takeoff: step.missingVariationOf('takeoff') ? { aerodrome: step.missingVariationOf('takeoff')!, ...(departureRecord ? { runway: departureRecord } : {}) } : null,
+      landing: step.missingVariationOf('landing') ? { aerodrome: step.missingVariationOf('landing')!, ...(destination ? { runway: destination.record } : departureRecord ? { runway: departureRecord } : {}) } : null,
     },
     ...(destination && declared ? { takeoffConditions: departureNote, landingConditions: destinationNote! } : {}),
     masses: { takeoff: performanceContext.value.takeoff, landing: performanceContext.value.landing },
@@ -1472,7 +1482,8 @@ const trainingPlan = computed<TrainingPlan | null>(() => {
     // Verification ticks are each pilot's own statement and are not part of the plan.
     weatherDetails: { wind: { ...weatherInputs.wind }, qnh: { ...weatherInputs.qnh }, sources: { ...(weatherInputs.sourceOf('wind') ? { wind: weatherInputs.sources.wind } : {}), ...(weatherInputs.sourceOf('qnh') ? { qnh: weatherInputs.sources.qnh } : {}) }, verified: {} },
     windPanel: { ...windInput.value },
-    runway: runwayStore.current?.record.runway ?? null,
+    // The weather station is the pilot's own library entry, not part of the plan.
+    runway: runwayStore.current ? withWeatherStation(runwayStore.current.record.runway, undefined) : null,
     manual: manualPlanInputs(performanceStep.corrections, performanceStep.manualConfiguration.value),
     profile: reviewedProfile(profile),
   }
@@ -1529,8 +1540,11 @@ type ConditionsPanel = InstanceType<typeof WeatherPanel> | null
 const departurePanel = ref<ConditionsPanel>(null)
 const destinationPanel = ref<ConditionsPanel>(null)
 const alternatePanel = ref<ConditionsPanel>(null)
-/** Whether any aerodrome of the flight can be looked up without typing a code. */
-const flightStations = computed(() => [flightPlan.departure, flightPlan.local ? null : flightPlan.destination, flightPlan.alternate].some(record => record?.runway.icao))
+/** Whether the flight has an aerodrome to fetch weather for. */
+const flightAerodromes = computed(() => [flightPlan.departure, flightPlan.local ? null : flightPlan.destination, flightPlan.alternate].some(Boolean))
+function pickWeatherStation(record: typeof flightPlan.departure, station: string): void {
+  if (record) runwayStore.setWeatherStation(record.runway, station)
+}
 function fetchAllWeather(): void {
   if (flightPlan.departure) departurePanel.value?.fetchStation()
   if (!flightPlan.local && flightPlan.destination) destinationPanel.value?.fetchStation()
@@ -1679,18 +1693,18 @@ const printSource = computed(() => {
   if (flightPlan.departure && !runwayStore.storageError) {
     aerodromes.push(aerodromeAppendix('Departure', flightPlan.departure, {
       temperature, temperatureUnit: step.temperatureResolved.value.unit, qnh, verified: weatherInputs.verified,
-      wind, windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value])].join('; '),
+      wind, windReference, source: [...new Set([windSource, step.temperatureProvenance.value, step.pa.qnhProvenance.value, stationNote(weatherInputs, flightPlan.departure.runway)].filter(Boolean))].join('; '),
     }, flightPlan.local ? [operation('takeoff'), operation('landing')] : [operation('takeoff')], runwayDates, step.presentation.value.conditions?.pressureAltitude))
   }
   if (!flightPlan.local && flightPlan.destination && step.destinationLeg.value) {
     aerodromes.push(aerodromeAppendix('Destination', flightPlan.destination, {
       temperature: destinationWeather.temperature, temperatureUnit: destinationWeather.temperatureUnit, qnh: destinationWeather.qnh, verified: destinationWeather.verified,
-      wind: destinationWeather.wind, windReference: destinationWeather.effectiveWindReference, source: [...new Set(['wind', 'temperature', 'qnh'].map(field => describeSource(destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh'), flightTimes.value.arrival) ?? t('bp.src.pilotWeather')))].join('; '),
+      wind: destinationWeather.wind, windReference: destinationWeather.effectiveWindReference, source: [...new Set([...['wind', 'temperature', 'qnh'].map(field => describeSource(destinationWeather.sourceOf(field as 'wind' | 'temperature' | 'qnh'), flightTimes.value.arrival) ?? t('bp.src.pilotWeather')), stationNote(destinationWeather, flightPlan.destination.runway)].filter(Boolean))].join('; '),
     }, [operation('landing')], runwayDates, basisOf(step.destinationLeg.value)))
   }
   const legAppendix = (role: 'Destination' | 'Alternate', weatherInput: typeof destinationWeather, record: NonNullable<typeof flightPlan.alternate>, leg: typeof step.alternateLeg.value) => aerodromeAppendix(role, record, {
     temperature: weatherInput.temperature, temperatureUnit: weatherInput.temperatureUnit, qnh: weatherInput.qnh, verified: weatherInput.verified,
-    wind: weatherInput.wind, windReference: weatherInput.effectiveWindReference, source: [...new Set(['wind', 'temperature', 'qnh'].map(field => describeSource(weatherInput.sourceOf(field as 'wind' | 'temperature' | 'qnh'), role === 'Destination' ? flightTimes.value.arrival : flightTimes.value.alternate) ?? t('bp.src.pilotWeather')))].join('; '),
+    wind: weatherInput.wind, windReference: weatherInput.effectiveWindReference, source: [...new Set([...['wind', 'temperature', 'qnh'].map(field => describeSource(weatherInput.sourceOf(field as 'wind' | 'temperature' | 'qnh'), role === 'Destination' ? flightTimes.value.arrival : flightTimes.value.alternate) ?? t('bp.src.pilotWeather')), stationNote(weatherInput, record.runway)].filter(Boolean))].join('; '),
   }, [legOperation(leg)], runwayDates, basisOf(leg))
   if (!flightPlan.local) aerodromes.push(...step.otherDestinationLegs.value.map(leg => legAppendix('Destination', destinationWeather, leg.record, leg)))
   if (flightPlan.alternate) {
@@ -1729,6 +1743,7 @@ const printSource = computed(() => {
     aircraftSource: [store.aircraft?.registration ?? t('bp.aircraftProfile'), ...new Set(step.presentation.value.corrected.filter(item => item.status === 'applied').map(item => item.source))].join(' · ') }
   return { ...mbSource.value, appendix, decision: decisionBlocks.value.filter(block => !block.alternative), resultUnits: { mass: resultUnits.preferences.resultMass, arm: resultUnits.preferences.resultArm }, windSpeedUnit: resultUnits.preferences.windSpeed, performance: performanceStep.presentation.value,
     wind: { input, result: windResult, gustSource },
+    legWinds: performanceStep.windLimitLegs.value,
     pilotEntries: pilotEntries.value,
     reports: { metar: weatherInputs.metarReport, taf: weatherInputs.tafReport },
     weather: [
@@ -2471,21 +2486,20 @@ function onStartDemo(): void {
       </div>
       <p class="conditions-note" data-testid="conditions-note">{{ t('wx.panel.notOfficial') }}</p>
       <FlightTimes :times="flightTimes" :trip-minutes="tripMinutes" />
-      <button v-if="flightStations" type="button" class="weather-all" :disabled="!online" @click="fetchAllWeather">{{ t('wx.all.button') }}</button>
-      <p v-else-if="flightPlan.departure" class="conditions-note">{{ t('wx.all.noStation') }}</p>
+      <button v-if="flightAerodromes" type="button" class="weather-all" :disabled="!online" @click="fetchAllWeather">{{ t('wx.all.button') }}</button>
       <section v-if="flightPlan.departure && (!flightPlan.local || flightPlan.alternate)" class="leg-heading" data-testid="conditions-departure">
         <h3>{{ t('mb.weather.departure', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.departure.runway.aerodrome, designator: flightPlan.departure.runway.designator }) }) }}</h3>
       </section>
       <CarriedConditionsNote :entered-for="flightPlan.carriedFor('departure')" data-testid="carried-departure" />
-      <WeatherPanel ref="departurePanel" :key="preparationRevision" :station="flightPlan.departure?.runway.icao" :planned-time="flightTimes.departure" :return-time="flightPlan.local ? flightTimes.arrival : null" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
+      <WeatherPanel ref="departurePanel" :key="preparationRevision" :station="flightPlan.departure?.runway.icao" :aerodrome="flightPlan.departure?.runway.aerodrome" :picked-station="flightPlan.departure?.runway.weatherStation" @pick="pickWeatherStation(flightPlan.departure, $event)" :planned-time="flightTimes.departure" :return-time="flightPlan.local ? flightTimes.arrival : null" @station="weatherStation = $event" @forecast="useManualRunwayStore().updateForecast($event)" @observation="useManualRunwayStore().updateWeather($event)" @apply="weatherInputs.copyRetrieved" />
       <section v-if="!flightPlan.local" class="leg-conditions" data-testid="conditions-destination">
         <h3>{{ t('mb.weather.destination', { where: flightPlan.destination ? t('mb.weather.runwayOf', { aerodrome: flightPlan.destination.runway.aerodrome, designator: flightPlan.destination.runway.designator }) : t('mb.weather.selectDestination') }) }}</h3>
-        <WeatherPanel ref="destinationPanel" :key="`destination-${preparationRevision}`" :station="flightPlan.destination?.runway.icao" :planned-time="flightTimes.arrival" :store="destinationWeather" id-prefix="weather-destination" :title="t('mb.weather.destinationInputs')" @apply="destinationWeather.copyRetrieved" />
+        <WeatherPanel ref="destinationPanel" :key="`destination-${preparationRevision}`" :station="flightPlan.destination?.runway.icao" :aerodrome="flightPlan.destination?.runway.aerodrome" :picked-station="flightPlan.destination?.runway.weatherStation" @pick="pickWeatherStation(flightPlan.destination, $event)" :planned-time="flightTimes.arrival" :store="destinationWeather" id-prefix="weather-destination" :title="t('mb.weather.destinationInputs')" @apply="destinationWeather.copyRetrieved" />
       </section>
       <section v-if="flightPlan.alternate" id="conditions-alternate" class="leg-conditions" data-testid="conditions-alternate">
         <h3>{{ t('mb.weather.alternate', { where: t('mb.weather.runwayOf', { aerodrome: flightPlan.alternate.runway.aerodrome, designator: flightPlan.alternate.runway.designator }) }) }}</h3>
         <CarriedConditionsNote :entered-for="flightPlan.carriedFor('alternate')" data-testid="carried-alternate" />
-        <WeatherPanel ref="alternatePanel" :key="`alternate-${preparationRevision}`" :station="flightPlan.alternate?.runway.icao" :planned-time="flightTimes.alternate" :store="alternateWeather" id-prefix="weather-alternate" :title="t('mb.weather.alternateInputs')" @apply="alternateWeather.copyRetrieved" />
+        <WeatherPanel ref="alternatePanel" :key="`alternate-${preparationRevision}`" :station="flightPlan.alternate?.runway.icao" :aerodrome="flightPlan.alternate?.runway.aerodrome" :picked-station="flightPlan.alternate?.runway.weatherStation" @pick="pickWeatherStation(flightPlan.alternate, $event)" :planned-time="flightTimes.alternate" :store="alternateWeather" id-prefix="weather-alternate" :title="t('mb.weather.alternateInputs')" @apply="alternateWeather.copyRetrieved" />
       </section>
     </section>
 

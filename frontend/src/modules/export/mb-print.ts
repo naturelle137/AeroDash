@@ -6,7 +6,7 @@ import { useLocale } from '@/shared/i18n/locale'
 import type { MessageKey } from '@/shared/i18n/catalogue'
 import { localizeCoreText } from '@/modules/performance/services/core-text'
 import { CORRECTION_LABELS, OPERATION_LABELS, SUMMARY_MESSAGES } from '@/modules/performance/services/correction-source-messages'
-import { compareWindLimits, windLimitsNotChecked } from '@/core/logic/wind-limits'
+import { assessLegWindLimits, compareWindLimits, windLimitsNotChecked, WIND_LIMITS_UNCERTAIN, type LegWind } from '@/core/logic/wind-limits'
 import { windComponentsInUnit, type WindComponentInput, type WindComponentResult, type WindSpeedUnit } from '@/core/logic/wind-components'
 import { SHOWN_WITH_VALUE_IDS, type PerformancePresentation } from '@/modules/performance/services/performance-presentation'
 import type { ElectricPresentation } from '@/modules/fuel-endurance/services/use-electric-planning'
@@ -33,6 +33,8 @@ export interface MbPrintSource {
   weather?: { label: string; value: string; source: string }[]
   reports?: { metar: RetrievedMetar | null; taf: RetrievedTaf | null }
   wind?: { input: WindComponentInput; result: WindComponentResult; gustSource?: 'pilot' | 'retrieved' }
+  /** Destination and alternate winds, compared with the wind limits like the departure wind. */
+  legWinds?: readonly LegWind[]
   fuel?: FuelPresentation
   state: MassBalanceState
   ready: boolean
@@ -332,6 +334,13 @@ export function assembleMbPrint(source: MbPrintSource, now: Date) {
     pilotEntries: source.pilotEntries?.map(entry => ({ ...entry })) ?? [],
     wind: source.wind?.result.status === 'valid' ? { input: { ...source.wind.input }, result: { ...source.wind.result }, gustSource: source.wind.gustSource ?? 'pilot', also: alsoWind(source.wind.result, windUnit), notifications: compareWindLimits(source.wind.input, profile.windLimits, source.wind.gustSource, windUnit), markers: windMarkers(source) } : null,
     windLimitsNotChecked: source.wind?.result.status === 'valid' ? null : source.wind?.result.status === 'invalid' && source.wind.result.errors.variation && profile.windLimits?.length ? t('bp.wind.uncertain') : source.wind ? localizeCoreText(windLimitsNotChecked(source.wind.input, profile.windLimits)) : null,
+    legWinds: (source.legWinds ?? []).map(leg => {
+      const { notifications, notChecked } = assessLegWindLimits(leg, profile.windLimits, windUnit)
+      return {
+        role: leg.role, place: leg.place, notifications,
+        notChecked: notChecked === WIND_LIMITS_UNCERTAIN ? t('bp.wind.uncertain') : localizeCoreText(notChecked),
+      }
+    }).filter(leg => leg.notifications.length || leg.notChecked),
     performance: source.performance ? {
       ...JSON.parse(JSON.stringify(source.performance)) as PerformancePresentation,
       operationalGaps: operationalGaps(source.performance),

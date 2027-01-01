@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AdvancedSection from '@/shared/components/AdvancedSection.vue'
+import LegWindLimits from './LegWindLimits.vue'
 import ManualWindComponentPanel from './ManualWindComponentPanel.vue'
 import PerformanceStepPanel from './PerformanceStepPanel.vue'
 import PerformanceTableBounds from './PerformanceTableBounds.vue'
@@ -12,7 +13,7 @@ const { t } = useI18n()
 const wind = defineModel<WindComponentInput>('wind', { required: true })
 const props = defineProps<{ step: PerformanceStep; context: PerformanceStepContext }>()
 defineEmits<{ windCompared: [complete: boolean] }>()
-const { tables, rangeAttention } = props.step
+const { tables, rangeAttention, windLimitLegs } = props.step
 </script>
 
 <template>
@@ -36,6 +37,7 @@ const { tables, rangeAttention } = props.step
       </PerformanceStepPanel>
     </section>
     <ManualWindComponentPanel v-model="wind" weather-on-page :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" @compared="$emit('windCompared', $event)" />
+    <LegWindLimits :legs="windLimitLegs" :aircraft-id="context.profile?.id" :wind-limits="context.profile?.windLimits" />
   </div>
 </template>
 
