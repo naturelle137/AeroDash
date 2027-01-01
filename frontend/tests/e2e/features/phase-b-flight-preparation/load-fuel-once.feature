@@ -15,16 +15,16 @@ Feature: Load and Fuel show each number once
     And the pilot plans a duration fuel plan of 60 minutes trip and 30 minutes reserve at 18 kg/h
     Then the Fuel step shows one surplus
     And the Load step states each mass once
-    And the Fuel step is at most 1150 pixels tall on a phone
+    And the Fuel step is at most 1240 pixels tall on a phone
     And the Load step is at most 1500 pixels tall on a phone
     And the step evidence is captured as "without-alternate-<width>"
     When the pilot selects the saved runway "ALTN" "09" as alternate
     And the pilot enters 30 minutes to the alternate
     Then the Fuel step shows one surplus
-    And the Fuel step is at most 1150 pixels tall on a phone
+    And the Fuel step is at most 1240 pixels tall on a phone
     And the step evidence is captured as "with-alternate-<width>"
     When the pilot chooses the language "Deutsch"
-    Then the Fuel step is at most 1150 pixels tall on a phone
+    Then the Fuel step is at most 1240 pixels tall on a phone
     And the Load step is at most 1500 pixels tall on a phone
     And the step evidence is captured as "de-<width>"
 

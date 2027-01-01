@@ -55,6 +55,7 @@ export const ENFORCED_PERFORMANCE = [
 ] as const
 export const ENFORCED_FUEL_WEATHER_AIRPORT = [
   'modules/fuel-endurance/components/FuelEnduranceCard.vue',
+  'modules/fuel-endurance/components/FuelRangeLine.vue',
   'modules/fuel-endurance/components/ElectricEnergyCard.vue',
   'modules/fuel-endurance/components/TripTimeHelper.vue',
   'modules/weather/WeatherPanel.vue',
