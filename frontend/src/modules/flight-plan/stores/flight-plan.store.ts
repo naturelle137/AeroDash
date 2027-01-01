@@ -134,7 +134,7 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
     writeConditions(alternateWeather, plan.alternateConditions)
   }
 
-  // Another aerodrome on a leg: what was retrieved for the former one must not carry over to it.
+  // Another aerodrome on a leg, or another weather station for it: what was retrieved for the former one must not carry over.
   const legs = [
     [departure, departureWeather],
     [computed(() => find(destinationRef.value)), destinationWeather],
@@ -142,11 +142,16 @@ export const useFlightPlanStore = defineStore('flightPlan', () => {
   ] as const
   for (const [record, weather] of legs) {
     let aerodrome = record.value?.runway.aerodrome.toLowerCase()
+    let station = record.value?.runway.weatherStation
     // Sync: a restore selects the aerodrome first and writes its conditions afterwards.
-    watch(() => record.value?.runway.aerodrome.toLowerCase(), (next) => {
-      if (next === undefined || next === aerodrome) return
-      aerodrome = next
-      weather.dropForeignValues(record.value!.runway.icao)
+    watch(() => record.value && `${record.value.runway.aerodrome.toLowerCase()}|${record.value.runway.weatherStation ?? ''}`, () => {
+      const runway = record.value?.runway
+      if (!runway) return
+      const [former, formerStation] = [aerodrome, station]
+      aerodrome = runway.aerodrome.toLowerCase()
+      station = runway.weatherStation
+      if (aerodrome !== former) weather.dropForeignValues(runway.icao, station)
+      else if (formerStation && formerStation !== station && formerStation !== runway.icao) weather.dropStationValues(formerStation)
     }, { flush: 'sync' })
   }
 

@@ -492,7 +492,7 @@ If an obstacle description is blank, or its height or distance is blank, non-num
 
 When a saved runway record from an earlier version is loaded, the system shall keep it without loss and without obstacles.
 
-**Status:** Implemented (record version 8). Export files carry the record, so obstacles round-trip. Test: `frontend/src/core/logic/manual-runway-obstacles.spec.ts`.
+**Status:** Implemented (record version 8 and later). Export files carry the record, so obstacles round-trip. Test: `frontend/src/core/logic/manual-runway-obstacles.spec.ts`.
 
 ### REQ-AP-153: Airport source replacement
 
@@ -571,3 +571,39 @@ The system shall keep every saved aerodrome in the library until the pilot remov
 If the browser cannot store a change to the aerodrome library, then the system shall tell the pilot and leave the stored library unchanged.
 
 **Status:** Implemented. Tests: `frontend/src/modules/airport/services/recent-airports.repository.spec.ts`, `frontend/tests/offline-production/aerodrome-library.spec.ts`.
+
+### REQ-AP-166: Asking for a weather station
+
+If a weather retrieval finds no ICAO indicator or no METAR for an aerodrome of the flight that has no stored weather station, then the system shall ask the pilot for one without proposing a station.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.weather-station.spec.ts`.
+
+### REQ-AP-167: Stored weather station
+
+The system shall keep a picked weather station once per aerodrome in the library, where the pilot can change or remove it, and use it for the next retrieval without asking.
+
+**Status:** Implemented. Tests: `frontend/src/core/logic/aerodrome-library.weather-station.spec.ts`, `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.weather-station.spec.ts`, `frontend/src/modules/airport/components/ManualRunwayPanel.spec.ts`.
+
+### REQ-AP-168: Naming another station
+
+While weather shown for an aerodrome comes from another station, the system shall name that station in the proposal, Conditions, Summary note and Briefing appendix.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.weather-station.spec.ts`.
+
+### REQ-AP-169: Values of another station
+
+The system shall use a QNH from another station as entered and derive pressure altitude from the elevation of the aerodrome of the flight.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.weather-station.spec.ts`.
+
+### REQ-AP-170: Former weather station
+
+When the pilot changes or removes an aerodrome's weather station, the system shall remove the values retrieved from the former station and keep typed values.
+
+**Status:** Implemented. Test: `frontend/src/modules/mass-balance/views/__tests__/MassBalanceView.weather-station.spec.ts`.
+
+### REQ-AP-171: Weather station and earlier data
+
+When a library stored without weather stations is opened, the system shall keep it unchanged.
+
+**Status:** Implemented (record version 9). Test: `frontend/src/core/logic/aerodrome-library.weather-station.spec.ts`.

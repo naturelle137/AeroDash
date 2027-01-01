@@ -45,6 +45,15 @@ describe('TAF forecast', () => {
     view.unmount()
   })
 
+  it.each([[404, 'No TAF available'], [503, 'TAF retrieval failed']])('reads HTTP %i from the service as "%s"', async (status, expected) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status }))
+    const view = mount(TafView)
+    await view.get('#taf-icao').setValue('EDTF')
+    await view.get('form').trigger('submit'); await flushPromises()
+    expect(view.get('[role=status]').text()).toContain(expected)
+    view.unmount()
+  })
+
   it('accepts amended forecasts issued during their validity', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-21T13:30:00Z'))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new Response(JSON.stringify(({ taf: { ...forecast, raw: 'TAF AMD EDDF 211300Z 2112/2218 21005KT 9999', issueTime: '2026-11-21T13:00:00.000Z' } }))).body }))
